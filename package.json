@@ -1,0 +1,9 @@
+{
+  "name": "code-lyrics-studio-pro",
+  "version": "2.0.0",
+  "description": "Code Lyrics Studio Pro — 9:16 Reels/TikTok code-lyrics video studio with synced lyrics, 3D camera, audio-reactive visuals, and Google AI Studio Veo backgrounds.",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  }
+}

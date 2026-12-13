@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Code Lyrics Studio Pro — Grabación Automática, YouTube y Cámara 3D</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Exit Recording Mode Button -->
+  <button id="exitRecBtn" type="button" class="exit-rec-btn items-center gap-2 px-3.5 py-2 rounded-full bg-zinc-900/90 border border-white/15 text-xs font-medium text-white backdrop-blur">
+    <span>Salir de grabación (Esc)</span>
+  </button>
+
+  <!-- Toast -->
+  <div id="toast" class="toast-banner" role="status" aria-live="polite"></div>
+
+  <!-- Hidden Offscreen Canvas for Direct Video Recording & Download -->
+  <canvas id="exportCanvas" width="540" height="960" class="hidden"></canvas>
+
+  <!-- Top Header -->
+  <header class="app-header border-b border-white/10 bg-[#0d0e14]/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-rose-600 to-red-700 flex items-center justify-center shadow-lg shadow-rose-900/40 font-code font-bold text-sm text-white">
+          &lt;/&gt;
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-semibold text-white leading-tight">Code Lyrics Studio</h1>
+          <p class="text-[11px] text-zinc-400">Grabación y descarga automática • YouTube • API de letras</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="presetPrimeraBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/5 text-zinc-200 border border-white/10 hover:bg-rose-600/25 hover:border-rose-500/40 transition">
+          🪟 primera_cita.py
+        </button>
+        <button id="presetBillieBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/5 text-zinc-200 border border-white/10 hover:bg-rose-600/25 hover:border-rose-500/40 transition">
+          🎬 idont.ts
+        </button>
+        <button id="autoExportBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-950/50 transition flex items-center gap-1.5">
+          <span id="autoExportIcon">⏺️</span>
+          <span id="autoExportLabel">Grabar y Descargar Video</span>
+        </button>
+        <button id="recModeBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-md shadow-rose-900/40 transition flex items-center gap-1.5">
+          <span>Pantalla Limpia</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="main-layout flex-1 max-w-6xl w-full mx-auto px-4 py-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- Left: 9:16 Video Preview Stage -->
+    <section class="stage-column lg:col-span-5 flex flex-col items-center gap-3.5 lg:sticky lg:top-20">
+      <div id="stageWrapper" class="stage-wrapper">
+        <!-- Export Recording Status Badge -->
+        <div id="exportBadge" class="export-badge">
+          <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+          <span id="exportBadgeText">Grabando video...</span>
+        </div>
+
+        <!-- Background Layer -->
+        <div id="bgLayer" class="bg-layer bg-studio-red">
+          <img id="bgImage" class="bg-media-el" alt="Fondo habitación roja nocturna con guitarra" />
+          <video id="bgVideo" class="bg-media-el hidden" loop muted playsinline></video>
+        </div>
+        <div class="vignette-overlay"></div>
+        <canvas id="fxCanvas" width="390" height="693" class="fx-canvas" aria-hidden="true"></canvas>
+        <div id="stageWatermark" class="stage-watermark font-code hidden"></div>
+
+        <!-- Floating Kinetic Karaoke Lyric Banner Overlay -->
+        <div id="cinemaOverlay" class="cinema-overlay hidden" aria-hidden="true">
+          <div class="karaoke-banner">
+            <div class="karaoke-pill">
+              <span class="karaoke-dot"></span>
+              <span class="karaoke-tag font-code">LIVE LYRICS</span>
+            </div>
+            <div class="karaoke-line">
+              <span id="cinemaTimecode" class="karaoke-sung"></span><span id="karaokeRest" class="karaoke-rest"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Countdown Overlay -->
+        <div id="countdownOverlay" class="countdown-overlay">
+          <span id="countdownNum" class="countdown-num font-code">3</span>
+        </div>
+
+        <!-- 3D Perspective Camera Rig -->
+        <div class="camera-rig">
+          <div id="editorWindow" class="editor-window">
+            <!-- Cyber HUD Corner Reticles (only in cyber-hud-mode) -->
+            <span class="hud-corner hud-tl" aria-hidden="true"></span>
+            <span class="hud-corner hud-tr" aria-hidden="true"></span>
+            <span class="hud-corner hud-bl" aria-hidden="true"></span>
+            <span class="hud-corner hud-br" aria-hidden="true"></span>
+
+            <!-- Dynamic Island Pill (only in dynamic-island-mode) -->
+            <div class="dynamic-island-pill" aria-hidden="true">
+              <span class="di-dot"></span>
+              <span id="diTrackLabel" class="di-label font-code">LIVE LYRICS</span>
+              <span class="di-waves"><span></span><span></span><span></span><span></span></span>
+            </div>
+
+            <!-- Window Titlebar (macOS / VS Code / Retro 98 / Cyber HUD) -->
+            <div class="window-titlebar">
+              <div class="titlebar-left">
+                <div class="traffic-lights">
+                  <span class="dot-mac dot-red"></span>
+                  <span class="dot-mac dot-yellow"></span>
+                  <span class="dot-mac dot-green"></span>
+                </div>
+                <div class="file-tab font-code">
+                  <span id="tabFilename">idont.ts</span>
+                  <span class="unsaved-dot"></span>
+                </div>
+              </div>
+              <span id="titlebarLang" class="titlebar-badge font-code">TS</span>
+            </div>
+
+            <!-- Love Romantic Ribbon (only in love-mode) -->
+            <div class="love-ribbon font-code" aria-hidden="true">
+              <span class="love-sparkle">✦</span>
+              <span class="love-heart-mini">♥</span>
+              <span>para ti</span>
+              <span class="love-ecg" aria-hidden="true">
+                <svg viewBox="0 0 64 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M0 9 H18 L23 3 L28 14 L34 2 L39 11 L43 9 H64" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </span>
+              <span id="vscodeBreadcrumbFile" class="text-rose-100">idont.ts</span>
+              <span class="love-heart-mini">♥</span>
+              <span class="love-sparkle">✦</span>
+            </div>
+
+            <!-- VS Code Sticky Scroll Scope Pinning Bar -->
+            <div id="stickyScopeBar" class="sticky-scope-bar font-code hidden" aria-hidden="true"></div>
+
+            <!-- Animated Code Container (Center-Locked Scroll) -->
+            <div id="codeBody" class="code-body font-code">
+              <div id="codeTrack" class="code-track"></div>
+            </div>
+
+            <!-- Aesthetic Bottom Music & IDE Telemetry Dock -->
+            <div id="windowFooter" class="window-footer">
+              <div class="music-dock">
+                <div class="track-meta">
+                  <div id="vinylIcon" class="vinyl-icon"></div>
+                  <div class="track-text">
+                    <span id="footerTrackTitle" class="track-title">idontwannabeyouanymore</span>
+                    <span id="footerTrackArtist" class="track-artist">Billie Eilish</span>
+                  </div>
+                </div>
+                <div id="eqBars" class="eq-bars" aria-hidden="true">
+                  <span class="eq-bar"></span>
+                  <span class="eq-bar"></span>
+                  <span class="eq-bar"></span>
+                  <span class="eq-bar"></span>
+                  <span class="eq-bar"></span>
+                  <span class="eq-bar"></span>
+                  <span class="eq-bar"></span>
+                  <span class="eq-bar"></span>
+                  <span class="eq-bar"></span>
+                  <span class="eq-bar"></span>
+                  <span class="eq-bar"></span>
+                  <span class="eq-bar"></span>
+                </div>
+              </div>
+
+              <div class="footer-progress-rail">
+                <div id="footerProgressFill" class="footer-progress-fill"></div>
+              </div>
+
+              <div class="ide-status-bar font-code">
+                <span class="live-pill">
+                  <span class="live-dot"></span>
+                  <span id="liveStatusText">RUNNING</span>
+                </span>
+                <span id="footerCoords">Ln 1, Col 1</span>
+                <span id="footerLangLabel">TypeScript • UTF-8</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Playback Toolbar below Stage -->
+      <div class="stage-toolbar w-full max-w-[390px] bg-[#12131b] border border-white/10 rounded-2xl p-3 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button id="playPauseBtn" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition flex items-center gap-1.5">
+              <span id="playPauseLabel">▶ Reproducir</span>
+            </button>
+            <button id="restartBtn" type="button" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-200 text-xs font-medium border border-white/10 transition">
+              ↺ Reiniciar
+            </button>
+          </div>
+          <button id="showAllBtn" type="button" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 text-xs font-medium border border-white/10 transition">
+            Ver todo
+          </button>
+        </div>
+
+        <!-- Visual Mode Switcher: 6 Viral Window Styles -->
+        <div class="grid grid-cols-3 gap-1 bg-[#0a0b10] p-1 rounded-xl border border-white/10">
+          <button id="modeWindowBtn" data-display-mode="window" type="button" class="display-mode-btn py-1.5 px-1.5 rounded-lg text-[10.5px] font-medium transition text-zinc-400 hover:text-white truncate">
+            🪟 macOS
+          </button>
+          <button id="modeFramelessBtn" data-display-mode="frameless" type="button" class="display-mode-btn py-1.5 px-1.5 rounded-lg text-[10.5px] font-semibold transition bg-rose-600 text-white truncate">
+            🎬 Flotante
+          </button>
+          <button id="modeVscodeBtn" data-display-mode="love" type="button" class="display-mode-btn py-1.5 px-1.5 rounded-lg text-[10.5px] font-medium transition text-zinc-400 hover:text-white truncate">
+            💘 Amor
+          </button>
+          <button id="modeDynamicBtn" data-display-mode="dynamic-island" type="button" class="display-mode-btn py-1.5 px-1.5 rounded-lg text-[10.5px] font-medium transition text-zinc-400 hover:text-white truncate">
+            🏝️ Dynamic
+          </button>
+          <button id="modeRetroBtn" data-display-mode="retro98" type="button" class="display-mode-btn py-1.5 px-1.5 rounded-lg text-[10.5px] font-medium transition text-zinc-400 hover:text-white truncate">
+            💾 Retro 98
+          </button>
+          <button id="modeCyberHudBtn" data-display-mode="cyber-hud" type="button" class="display-mode-btn py-1.5 px-1.5 rounded-lg text-[10.5px] font-medium transition text-zinc-400 hover:text-white truncate">
+            🔮 Cyber HUD
+          </button>
+        </div>
+
+        <!-- Manual Beat-Sync Button -->
+        <button id="nextLineBtn" type="button" class="hidden w-full py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/45 text-amber-200 text-xs font-semibold transition">
+          🥁 Siguiente verso al ritmo (o pulsa Enter)
+        </button>
+
+        <!-- Quick Camera, Focus & Novel FX Action Chips -->
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="centerLockBtn" type="button" class="px-2 py-1.5 rounded-lg text-[10.5px] font-medium border transition bg-rose-600/20 text-rose-200 border-rose-500/45 hover:bg-rose-600/30">
+            📍 Mitad: ON
+          </button>
+          <button id="followCursorBtn" type="button" class="px-2 py-1.5 rounded-lg text-[10.5px] font-medium border transition bg-rose-600/20 text-rose-200 border-rose-500/45 hover:bg-rose-600/30">
+            🎯 Seguir: ON
+          </button>
+          <button id="focusModeBtn" type="button" class="px-2 py-1.5 rounded-lg text-[10.5px] font-medium border transition bg-rose-600/20 text-rose-200 border-rose-500/45 hover:bg-rose-600/30">
+            ✨ Enfoque: ON
+          </button>
+          <button id="bassPulseBtn" type="button" class="px-2 py-1.5 rounded-lg text-[10.5px] font-medium border transition bg-white/5 text-zinc-400 border-white/10 hover:bg-white/10">
+            💥 Beat: OFF
+          </button>
+          <button id="decoderModeBtn" type="button" class="px-2 py-1.5 rounded-lg text-[10.5px] font-medium border transition bg-white/5 text-zinc-400 border-white/10 hover:bg-white/10">
+            🌈 Prisma: OFF
+          </button>
+          <button id="cinemaHudBtn" type="button" class="px-2 py-1.5 rounded-lg text-[10.5px] font-medium border transition bg-white/5 text-zinc-400 border-white/10 hover:bg-white/10">
+            🎤 Karaoke: OFF
+          </button>
+        </div>
+
+        <div class="flex items-center gap-3 text-[11px] text-zinc-400">
+          <span id="progressText" class="font-code w-11">0%</span>
+          <div class="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+            <div id="progressBar" class="h-full bg-rose-500 transition-all duration-100" style="width: 0%"></div>
+          </div>
+          <span id="lineCounter" class="font-code">Línea 1</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Clean 3-Step Tabbed Controls Panel -->
+    <section class="controls-panel lg:col-span-7 flex flex-col gap-4">
+
+      <!-- 3-Step Navigation Tabs -->
+      <div class="bg-[#12131b] border border-white/10 rounded-2xl p-1.5 grid grid-cols-3 gap-1.5">
+        <button id="stepTabLyrics" type="button" class="py-2.5 px-3 rounded-xl text-xs font-semibold transition bg-rose-600 text-white shadow-sm">
+          1. Letra y Código
+        </button>
+        <button id="stepTabStyle" type="button" class="py-2.5 px-3 rounded-xl text-xs font-medium transition text-zinc-400 hover:text-white hover:bg-white/5">
+          2. Estilo y Fondos LED
+        </button>
+        <button id="stepTabCamera" type="button" class="py-2.5 px-3 rounded-xl text-xs font-medium transition text-zinc-400 hover:text-white hover:bg-white/5">
+          3. Música, YouTube y 3D
+        </button>
+      </div>
+
+      <!-- STEP 1 PANEL: LYRICS & CODE -->
+      <div id="panelStepLyrics" class="bg-[#12131b] border border-white/10 rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5">
+
+        <!-- 1-Click Automated Song + Synced Lyrics + Audio Loader -->
+        <div class="bg-gradient-to-r from-emerald-950/40 via-indigo-950/35 to-rose-950/35 border border-emerald-500/35 rounded-xl p-3 flex flex-col gap-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold text-emerald-200">⚡ Automatizar Canción + Letra + Código (1 Clic)</span>
+              <span id="quickAudioBadge" class="hidden px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-medium text-emerald-200 truncate max-w-[190px]"></span>
+            </div>
+            <label for="quickAudioUpload" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-[11px] text-zinc-100 cursor-pointer transition">
+              📂 O subir MP3 completo
+            </label>
+            <input id="quickAudioUpload" type="file" accept="audio/*" class="hidden" />
+          </div>
+
+          <div class="flex gap-2">
+            <input id="smartSongSearchInput" type="text" placeholder="Escribe canción y artista (ej. Primera Cita Carin León, Billie Eilish...)" class="flex-1 text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-3 py-2 text-zinc-100 focus:outline-none focus:border-emerald-400" />
+            <button id="smartSongSearchBtn" type="button" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm transition shrink-0">
+              🎧 Buscar y Armar
+            </button>
+          </div>
+          <p class="text-[10.5px] text-zinc-400 leading-snug">
+            Busca la canción, agrega sola la música lista para exportar en el video, descarga la letra sincronizada (LRC) y genera el código adaptado al ritmo.
+          </p>
+          <div id="smartSongResultsList" class="hidden flex-col gap-1.5 max-h-48 overflow-y-auto pt-1"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex flex-wrap rounded-xl bg-[#0a0b10] p-1 border border-white/10 gap-1">
+            <button id="tabLyricsBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-rose-600 text-white">
+              ✨ Letra Rápida
+            </button>
+            <button id="tabSyncEditorBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium transition text-zinc-400 hover:text-zinc-200">
+              ⏱️ Sincronizar con Audio
+            </button>
+            <button id="tabCodeBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium transition text-zinc-400 hover:text-zinc-200">
+              &lt;/&gt; Editar Código
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <input id="filenameInput" type="text" value="idontwannabeyou.ts" aria-label="Nombre del archivo" class="font-code text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-2.5 py-1.5 text-zinc-200 w-36 focus:outline-none focus:border-rose-500" />
+            <select id="langSelect" aria-label="Lenguaje de programación" class="text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-2.5 py-1.5 text-zinc-200 focus:outline-none focus:border-rose-500">
+              <option value="python">Python (.py)</option>
+              <option value="typescript" selected>TypeScript (.ts)</option>
+              <option value="javascript">JavaScript (.js)</option>
+              <option value="html">HTML5 (.html)</option>
+              <option value="java">Java (.java)</option>
+              <option value="cpp">C++ (.cpp)</option>
+              <option value="rust">Rust (.rs)</option>
+              <option value="go">Go (.go)</option>
+              <option value="sql">SQL (.sql)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Subpanel A: Automatic Lyrics-to-Code Converter -->
+        <div id="lyricsConverterPanel" class="flex flex-col gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+            <div class="sm:col-span-5">
+              <label for="songTitleInput" class="block text-[11px] text-zinc-400 mb-1">Título de la canción</label>
+              <input id="songTitleInput" type="text" value="Primera Cita" placeholder="Ej. Primera Cita" class="w-full text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-3 py-2 text-zinc-100 focus:outline-none focus:border-rose-500" />
+            </div>
+            <div class="sm:col-span-4">
+              <label for="artistInput" class="block text-[11px] text-zinc-400 mb-1">Artista</label>
+              <input id="artistInput" type="text" value="Carin León" placeholder="Ej. Carin León" class="w-full text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-3 py-2 text-zinc-100 focus:outline-none focus:border-rose-500" />
+            </div>
+            <div class="sm:col-span-3">
+              <button id="fetchLyricsApiBtn" type="button" class="w-full py-2 px-2.5 rounded-lg bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-400/40 text-indigo-200 text-xs font-medium transition">
+                🔍 Buscar letra
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="rawLyricsInput" class="text-[11px] text-zinc-400">Edita o pega aquí los versos (se adaptan solos al código y al audio)</label>
+              <button id="clearLyricsBtn" type="button" class="text-[11px] text-zinc-400 hover:text-rose-400 transition">Limpiar texto</button>
+            </div>
+            <textarea id="rawLyricsInput" rows="7" placeholder="Pega aquí la letra de tu canción..." class="w-full text-xs sm:text-sm bg-[#0a0b10] border border-white/15 rounded-xl p-3 text-zinc-100 leading-relaxed focus:outline-none focus:border-rose-500 resize-y">Te vi llegar y el tiempo se detuvo
+Si me dices que te quedas no te suelto
+Nunca pensé quererte tanto así
+Mientras la noche sigue pasando
+¿Quién sostiene tu mano hoy?
+No quiero ser un extraño más
+Si nos vemos pa la otra te invito a salir</textarea>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-quick-lang="python" class="quick-lang-btn px-2.5 py-1.5 rounded-lg text-[11px] font-code bg-white/5 hover:bg-rose-600/25 border border-white/10 hover:border-rose-500/40 text-zinc-200 transition">Python</button>
+              <button type="button" data-quick-lang="typescript" class="quick-lang-btn px-2.5 py-1.5 rounded-lg text-[11px] font-code bg-white/5 hover:bg-rose-600/25 border border-white/10 hover:border-rose-500/40 text-zinc-200 transition">TypeScript</button>
+              <button type="button" data-quick-lang="html" class="quick-lang-btn px-2.5 py-1.5 rounded-lg text-[11px] font-code bg-white/5 hover:bg-rose-600/25 border border-white/10 hover:border-rose-500/40 text-zinc-200 transition">HTML</button>
+              <button type="button" data-quick-lang="java" class="quick-lang-btn px-2.5 py-1.5 rounded-lg text-[11px] font-code bg-white/5 hover:bg-rose-600/25 border border-white/10 hover:border-rose-500/40 text-zinc-200 transition">Java</button>
+              <button type="button" data-quick-lang="cpp" class="quick-lang-btn px-2.5 py-1.5 rounded-lg text-[11px] font-code bg-white/5 hover:bg-rose-600/25 border border-white/10 hover:border-rose-500/40 text-zinc-200 transition">C++</button>
+              <button type="button" data-quick-lang="rust" class="quick-lang-btn px-2.5 py-1.5 rounded-lg text-[11px] font-code bg-white/5 hover:bg-rose-600/25 border border-white/10 hover:border-rose-500/40 text-zinc-200 transition">Rust</button>
+              <button type="button" data-quick-lang="sql" class="quick-lang-btn px-2.5 py-1.5 rounded-lg text-[11px] font-code bg-white/5 hover:bg-rose-600/25 border border-white/10 hover:border-rose-500/40 text-zinc-200 transition">SQL</button>
+            </div>
+            <button id="convertLyricsBtn" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-md shadow-rose-900/35 transition">
+              ⚡ Convertir y Animar
+            </button>
+          </div>
+        </div>
+
+        <!-- SubpanelSync: Interactive Audio-Lyrics Timestamp Editor -->
+        <div id="syncEditorPanel" class="hidden flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-[#0a0b10] border border-white/10 rounded-xl px-3 py-2">
+            <label class="inline-flex items-center gap-2 text-xs text-emerald-200 font-medium cursor-pointer">
+              <input id="syncAudioTimelineToggle" type="checkbox" checked class="w-4 h-4 accent-emerald-500 cursor-pointer" />
+              <span>Acoplar escritura exactamente al reloj del audio</span>
+            </label>
+            <div class="flex items-center gap-2 text-[11px] text-zinc-400">
+              <span>Audio actual:</span>
+              <span id="audioClockLabel" class="font-code text-emerald-300 font-semibold">0.0s</span>
+            </div>
+          </div>
+
+          <!-- Global Sync Fine-Tuning Offset Control Bar -->
+          <div class="flex flex-col gap-2 bg-[#0a0b10] border border-indigo-500/25 rounded-xl px-3 py-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-semibold text-indigo-200">🎛️ Ajuste fino de sincronización (Offset global)</span>
+                <span id="syncOffsetVal" class="font-code text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/35 text-indigo-200">+0.00s</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <button id="syncOffsetMinusBigBtn" type="button" title="Adelantar letra 0.5s" class="px-2 py-1 rounded-md bg-white/5 hover:bg-rose-600/25 border border-white/10 text-zinc-200 font-code text-[10.5px] font-medium transition">-0.5s</button>
+                <button id="syncOffsetMinusBtn" type="button" title="Adelantar letra 0.1s" class="px-2 py-1 rounded-md bg-white/5 hover:bg-rose-600/25 border border-white/10 text-zinc-200 font-code text-[10.5px] font-medium transition">-0.1s</button>
+                <button id="syncOffsetResetBtn" type="button" title="Restablecer offset a 0.0s" class="px-2 py-1 rounded-md bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-400/35 text-indigo-200 font-code text-[10.5px] font-semibold transition">0.0s</button>
+                <button id="syncOffsetPlusBtn" type="button" title="Atrasar letra 0.1s" class="px-2 py-1 rounded-md bg-white/5 hover:bg-emerald-600/25 border border-white/10 text-zinc-200 font-code text-[10.5px] font-medium transition">+0.1s</button>
+                <button id="syncOffsetPlusBigBtn" type="button" title="Atrasar letra 0.5s" class="px-2 py-1 rounded-md bg-white/5 hover:bg-emerald-600/25 border border-white/10 text-zinc-200 font-code text-[10.5px] font-medium transition">+0.5s</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] text-zinc-500 font-code shrink-0">-5s (antes)</span>
+              <input id="syncOffsetRange" type="range" min="-5" max="5" step="0.05" value="0" aria-label="Offset global de sincronización en segundos" class="flex-1" />
+              <span class="text-[10px] text-zinc-500 font-code shrink-0">+5s (después)</span>
+            </div>
+          </div>
+
+          <!-- Adaptive Song Pace & Code Intro Speed Controls -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-[#0a0b10] border border-white/10 rounded-xl px-3 py-2.5">
+            <div class="flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-1.5">
+                <label for="songPaceSelect" class="text-[11px] font-semibold text-zinc-300">🎼 Tipo de canción / Ritmo</label>
+                <span id="songPaceBadge" class="text-[10px] font-code px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">Auto</span>
+              </div>
+              <select id="songPaceSelect" class="w-full text-[11px] bg-[#12131b] border border-white/15 rounded-lg px-2 py-1.5 text-zinc-200">
+                <option value="auto" selected>🤖 Automático (detecta ritmo)</option>
+                <option value="balada">🌹 Balada / Romántica (Lenta)</option>
+                <option value="pop">🎵 Pop / Rock / Cumbia (Media)</option>
+                <option value="urbano">🔥 Reggaetón / Electrónica (Rítmica)</option>
+                <option value="rap">⚡ Rap / Trap (Rápida)</option>
+              </select>
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="introPaceSelect" class="text-[11px] font-semibold text-zinc-300">🎬 Entrada del código (Intro)</label>
+              <select id="introPaceSelect" class="w-full text-[11px] bg-[#12131b] border border-white/15 rounded-lg px-2 py-1.5 text-zinc-200">
+                <option value="suave" selected>🐢 Suave y cinemática (recomendado)</option>
+                <option value="normal">✨ Fluida (media)</option>
+                <option value="rapida">⚡ Compacta (rápida)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="tapCurrentVerseBtn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-semibold transition">
+                🥁 Marcar verso en vivo
+              </button>
+              <button id="autoDistributeTimesBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 text-[11px] transition">
+                ⚖️ Repartir tiempos auto
+              </button>
+              <button id="addSyncVerseBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 text-[11px] transition">
+                + Añadir verso
+              </button>
+            </div>
+            <span class="text-[10.5px] text-zinc-400">Edita segundo o letra → el video final lo respetará</span>
+          </div>
+
+          <div id="syncVersesList" class="flex flex-col gap-1.5 max-h-72 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Subpanel B: Direct Code Editor -->
+        <div id="directCodePanel" class="hidden flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] text-zinc-400">Edita el código línea por línea (los comentarios activan el efecto eco)</span>
+            <button id="copyCodeBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-zinc-200 transition">
+              📋 Copiar código
+            </button>
+          </div>
+          <textarea id="codeInput" rows="11" spellcheck="false" class="w-full font-code text-xs sm:text-sm bg-[#0a0b10] border border-white/15 rounded-xl p-3 text-zinc-100 leading-relaxed focus:outline-none focus:border-rose-500 resize-y"></textarea>
+        </div>
+      </div>
+
+      <!-- STEP 2 PANEL: ONE-CLICK STYLES & LED SETUPS -->
+      <div id="panelStepStyle" class="hidden flex-col gap-4">
+        <!-- One-Click Viral Themes -->
+        <div class="bg-[#12131b] border border-white/10 rounded-2xl p-4 flex flex-col gap-3">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Estilos Virales en 1 Clic</h2>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <button type="button" data-theme-pack="madrugada" class="theme-pack-btn p-2.5 rounded-xl bg-red-950/45 hover:bg-red-900/55 border border-red-500/45 text-left transition">
+              <div class="text-xs font-semibold text-white">🎸 Madrugada</div>
+              <div class="text-[10px] text-red-300/80 mt-0.5">Flotante + Eco</div>
+            </button>
+            <button type="button" data-theme-pack="romantico" class="theme-pack-btn p-2.5 rounded-xl bg-rose-950/35 hover:bg-rose-900/45 border border-rose-500/35 text-left transition">
+              <div class="text-xs font-semibold text-white">🔥 LED Rojo</div>
+              <div class="text-[10px] text-rose-300/80 mt-0.5">Ventana macOS</div>
+            </button>
+            <button type="button" data-theme-pack="cyber" class="theme-pack-btn p-2.5 rounded-xl bg-cyan-950/35 hover:bg-cyan-900/45 border border-cyan-500/35 text-left transition">
+              <div class="text-xs font-semibold text-white">🌌 Cyber Neón</div>
+              <div class="text-[10px] text-cyan-300/80 mt-0.5">Azul + 3D</div>
+            </button>
+            <button type="button" data-theme-pack="matrix" class="theme-pack-btn p-2.5 rounded-xl bg-emerald-950/35 hover:bg-emerald-900/45 border border-emerald-500/35 text-left transition">
+              <div class="text-xs font-semibold text-white">🟢 Matrix Dev</div>
+              <div class="text-[10px] text-emerald-300/80 mt-0.5">Verde + Tecleo</div>
+            </button>
+            <button type="button" data-theme-pack="minimal" class="theme-pack-btn p-2.5 rounded-xl bg-zinc-800/50 hover:bg-zinc-800 border border-white/15 text-left transition">
+              <div class="text-xs font-semibold text-white">🎬 Minimal</div>
+              <div class="text-[10px] text-zinc-400 mt-0.5">Negro limpio</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Programmer LED Setups Gallery Card -->
+        <div class="bg-[#12131b] border border-white/10 rounded-2xl p-4 flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Fondos Setup Programador y Luces LED</h2>
+            <div class="flex items-center gap-2">
+              <select id="bgSelect" aria-label="Fondo de escena" class="text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-2 py-1 text-zinc-200">
+                <option value="dyn-aurora">🌌 Aurora Dinámica (Live)</option>
+                <option value="dyn-synthwave">🌆 Synthwave 3D Grid (Live)</option>
+                <option value="dyn-nebula">🪐 Nebulosa Reactor (Live)</option>
+                <option value="dyn-equalizer">🎵 Onda Espectro (Live)</option>
+                <option value="setup-bedroom" selected>Cuarto Rojo + Guitarra</option>
+                <option value="setup-red">Setup LED Rojo</option>
+                <option value="setup-cyber">Setup Cyan/Morado</option>
+                <option value="setup-matrix">Setup Matrix Verde</option>
+                <option value="studio-red">Degradado LED Rojo</option>
+                <option value="midnight-blue">Noche Azul</option>
+                <option value="cyber-purple">Cyber Morado</option>
+                <option value="pure-dark">Negro Puro</option>
+              </select>
+              <label for="bgUpload" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-zinc-200 cursor-pointer transition">
+                + Subir foto/video
+              </label>
+              <input id="bgUpload" type="file" accept="image/*,video/*" class="hidden" />
+              <button id="clearBgBtn" type="button" class="hidden text-[11px] text-rose-400 hover:text-rose-300">Restaurar</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-4 sm:grid-cols-6 gap-2">
+            <button type="button" data-bg-preset="dyn-aurora" class="bg-thumb-btn bg-dyn-aurora" title="Aurora Boreal Dinámica Live">
+              <span class="absolute inset-x-0 bottom-0 bg-black/70 text-[9px] text-emerald-200 py-0.5 text-center font-semibold">🌌 Aurora</span>
+            </button>
+            <button type="button" data-bg-preset="dyn-synthwave" class="bg-thumb-btn bg-dyn-synthwave" title="Synthwave 3D Grid Live">
+              <span class="absolute inset-x-0 bottom-0 bg-black/70 text-[9px] text-fuchsia-200 py-0.5 text-center font-semibold">🌆 Synth 3D</span>
+            </button>
+            <button type="button" data-bg-preset="dyn-nebula" class="bg-thumb-btn bg-dyn-nebula" title="Nebulosa Cósmica Reactor Live">
+              <span class="absolute inset-x-0 bottom-0 bg-black/70 text-[9px] text-cyan-200 py-0.5 text-center font-semibold">🪐 Nebulosa</span>
+            </button>
+            <button type="button" data-bg-preset="dyn-equalizer" class="bg-thumb-btn bg-dyn-equalizer" title="Onda de Espectro Musical Live">
+              <span class="absolute inset-x-0 bottom-0 bg-black/70 text-[9px] text-rose-200 py-0.5 text-center font-semibold">🎵 Espectro</span>
+            </button>
+            <button type="button" data-bg-preset="setup-bedroom" class="bg-thumb-btn active-bg" title="Habitación nocturna roja con guitarra">
+              <img alt="Habitación nocturna roja con guitarra" class="w-full h-full object-cover" />
+              <span class="absolute inset-x-0 bottom-0 bg-black/70 text-[9px] text-white py-0.5 text-center font-medium">Cuarto Rojo</span>
+            </button>
+            <button type="button" data-bg-preset="setup-red" class="bg-thumb-btn" title="Setup Programador LED Rojo">
+              <img alt="Setup LED Rojo" class="w-full h-full object-cover" />
+              <span class="absolute inset-x-0 bottom-0 bg-black/70 text-[9px] text-white py-0.5 text-center font-medium">LED Rojo</span>
+            </button>
+            <button type="button" data-bg-preset="setup-cyber" class="bg-thumb-btn" title="Setup Programador Cyan y Morado">
+              <img alt="Setup Cyan y Morado" class="w-full h-full object-cover" />
+              <span class="absolute inset-x-0 bottom-0 bg-black/70 text-[9px] text-white py-0.5 text-center font-medium">LED Cyber</span>
+            </button>
+            <button type="button" data-bg-preset="setup-matrix" class="bg-thumb-btn" title="Setup Programador Matrix Verde">
+              <img alt="Setup Matrix Verde" class="w-full h-full object-cover" />
+              <span class="absolute inset-x-0 bottom-0 bg-black/70 text-[9px] text-white py-0.5 text-center font-medium">LED Verde</span>
+            </button>
+            <button type="button" data-bg-preset="studio-red" class="bg-thumb-btn bg-studio-red" title="Degradado LED Rojo">
+              <span class="absolute inset-x-0 bottom-0 bg-black/70 text-[9px] text-white py-0.5 text-center font-medium">Aura Roja</span>
+            </button>
+            <button type="button" data-bg-preset="midnight-blue" class="bg-thumb-btn bg-midnight-blue" title="Noche Azul">
+              <span class="absolute inset-x-0 bottom-0 bg-black/70 text-[9px] text-white py-0.5 text-center font-medium">Noche Azul</span>
+            </button>
+            <button type="button" data-bg-preset="cyber-purple" class="bg-thumb-btn bg-cyber-purple" title="Cyber Morado">
+              <span class="absolute inset-x-0 bottom-0 bg-black/70 text-[9px] text-white py-0.5 text-center font-medium">Morado</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div class="flex items-center gap-2">
+              <label for="bgBlurRange" class="text-xs text-zinc-300 whitespace-nowrap">Desenfoque fondo</label>
+              <input id="bgBlurRange" type="range" min="0" max="10" value="2" class="flex-1" />
+              <span id="bgBlurVal" class="font-code text-xs text-rose-400 w-10 text-right">2 px</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <label for="bgMotionSelect" class="text-xs text-zinc-300 whitespace-nowrap">Bucle de foto</label>
+              <select id="bgMotionSelect" class="flex-1 text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-2 py-1.5 text-zinc-200">
+                <option value="static">Estático</option>
+                <option value="breathe" selected>Respiro Zoom (Bucle)</option>
+                <option value="pan">Paneo Suave (Bucle)</option>
+                <option value="pulse">Pulso LED (Bucle)</option>
+                <option value="beat">🎵 Pulso al Ritmo (Bass)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Google AI Studio (Veo) Image-to-Video & Looping Background Generator -->
+          <div class="bg-gradient-to-br from-indigo-950/35 via-[#0a0b10] to-purple-950/30 border border-indigo-500/35 rounded-xl p-3 flex flex-col gap-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-indigo-200">✨ Animar Foto / Fondo Bucle con Google AI Studio (Veo)</span>
+              <select id="aiVeoModelSelect" aria-label="Modelo Veo" class="text-[11px] bg-[#12131b] border border-white/15 rounded-lg px-2 py-1 text-zinc-200">
+                <option value="veo-3.1-generate-preview" selected>Veo 3.1 Preview</option>
+                <option value="veo-3.0-generate-preview">Veo 3.0 Preview</option>
+                <option value="veo-2.0-generate-001">Veo 2.0</option>
+              </select>
+            </div>
+
+            <div class="flex gap-1.5">
+              <input id="geminiApiKeyInput" type="password" placeholder="Pega tu API Key de Google AI Studio..." class="flex-1 font-code text-[11px] bg-[#12131b] border border-white/15 rounded-lg px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-indigo-400" />
+              <button id="toggleGeminiKeyBtn" type="button" title="Mostrar / Ocultar Key" class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-zinc-300">👁️</button>
+            </div>
+
+            <input id="aiBgPromptInput" type="text" placeholder="Describe el movimiento o escena (ej. lluvia neón, luces LED parpadeando suave...)" class="w-full text-xs bg-[#12131b] border border-white/15 rounded-lg px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-indigo-400" />
+
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-ai-prompt="Seamless looping ambient animation, subtle glowing LED lights pulsing softly, floating dust particles, slow breathing camera" class="ai-prompt-chip px-2 py-1 rounded-md bg-white/5 hover:bg-indigo-600/25 border border-white/10 text-[10px] text-zinc-300 transition">💡 Luces LED + Partículas</button>
+              <button type="button" data-ai-prompt="Seamless loop cyberpunk night rain outside window with neon red and blue reflections, lo-fi moody coding aesthetic" class="ai-prompt-chip px-2 py-1 rounded-md bg-white/5 hover:bg-indigo-600/25 border border-white/10 text-[10px] text-zinc-300 transition">🌧️ Lluvia Cyberpunk</button>
+              <button type="button" data-ai-prompt="Seamless looping dark nebula galaxy with soft glowing cyan and purple stars drifting slowly" class="ai-prompt-chip px-2 py-1 rounded-md bg-white/5 hover:bg-indigo-600/25 border border-white/10 text-[10px] text-zinc-300 transition">🌌 Galaxia Lo-Fi</button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 pt-0.5">
+              <button id="aiAnimatePhotoBtn" type="button" class="flex-1 py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">
+                🖼️ Animar Foto Actual
+              </button>
+              <button id="aiGenerateLoopBtn" type="button" class="flex-1 py-2 px-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold transition">
+                🎬 Generar Fondo desde Texto
+              </button>
+              <button id="aiCancelGenBtn" type="button" class="hidden py-2 px-2.5 rounded-lg bg-rose-600/25 border border-rose-500/40 text-rose-200 text-xs font-medium transition">
+                Cancelar
+              </button>
+              <button id="aiDownloadBgBtn" type="button" class="hidden py-2 px-2.5 rounded-lg bg-emerald-600/25 border border-emerald-500/40 text-emerald-200 text-xs font-medium transition">
+                💾 Guardar MP4
+              </button>
+            </div>
+
+            <div id="aiBgStatusText" class="hidden text-[11px] leading-snug pt-0.5"></div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-white/10">
+            <div>
+              <label for="syntaxThemeSelect" class="block text-[11px] text-zinc-400 mb-1">Paleta de sintaxis</label>
+              <select id="syntaxThemeSelect" class="w-full text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-2.5 py-2 text-zinc-200">
+                <option value="vscode" selected>VS Code Dark+</option>
+                <option value="onedark">One Dark Pro</option>
+                <option value="tokyo">Tokyo Night</option>
+                <option value="catppuccin">Catppuccin Mocha</option>
+                <option value="dracula">Dracula Pro</option>
+                <option value="monokai">Monokai Velvet</option>
+              </select>
+            </div>
+            <div>
+              <label for="cursorStyleSelect" class="block text-[11px] text-zinc-400 mb-1">Estilo de cursor</label>
+              <select id="cursorStyleSelect" class="w-full text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-2.5 py-2 text-zinc-200">
+                <option value="bar">Barra neón (|)</option>
+                <option value="block" selected>Bloque neón (█)</option>
+                <option value="mariokart">🏎️ Mario Kart (Turbo)</option>
+              </select>
+            </div>
+            <div>
+              <label for="accentSelect" class="block text-[11px] text-zinc-400 mb-1">Color neón</label>
+              <select id="accentSelect" class="w-full text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-2.5 py-2 text-zinc-200">
+                <option value="red" selected>Rojo LED</option>
+                <option value="cyan">Azul Cian</option>
+                <option value="purple">Morado Neón</option>
+                <option value="green">Verde Matrix</option>
+              </select>
+            </div>
+            <div>
+              <label for="watermarkInput" class="block text-[11px] text-zinc-400 mb-1">Marca (@usuario)</label>
+              <input id="watermarkInput" type="text" placeholder="@tu_cuenta" class="w-full font-code text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-2.5 py-2 text-zinc-200 focus:outline-none focus:border-rose-500" />
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2 pt-2 border-t border-white/10">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="particlesToggle" class="text-xs text-zinc-300 cursor-pointer flex items-center gap-2">
+                <input id="particlesToggle" type="checkbox" checked class="w-4 h-4 accent-rose-600 cursor-pointer" />
+                <span>✨ Partículas cinematográficas flotantes</span>
+              </label>
+              <select id="particleStyleSelect" aria-label="Estilo de partículas" class="text-[11px] bg-[#0a0b10] border border-white/15 rounded-lg px-2 py-1 text-zinc-200">
+                <option value="bokeh" selected>✨ Bokeh + Estrellas</option>
+                <option value="hearts">💘 Corazones + Destellos</option>
+                <option value="embers">🔥 Brasas + Chispas</option>
+                <option value="rain">🌧️ Lluvia Neón</option>
+                <option value="snow">❄️ Nieve Estelar</option>
+                <option value="matrix">💚 Glifos de Código</option>
+              </select>
+            </div>
+            <div class="flex items-center justify-between">
+              <label for="echoToggle" class="text-xs text-zinc-300 cursor-pointer">🌊 Efecto Eco en comentarios (<code class="font-code text-zinc-400">//</code> o <code class="font-code text-zinc-400">#</code>)</label>
+              <input id="echoToggle" type="checkbox" checked class="w-4 h-4 accent-rose-600 cursor-pointer" />
+            </div>
+            <div class="flex items-center justify-between">
+              <label for="footerToggle" class="text-xs text-zinc-300 cursor-pointer">Mostrar barra musical inferior (solo Modo Ventana)</label>
+              <input id="footerToggle" type="checkbox" checked class="w-4 h-4 accent-rose-600 cursor-pointer" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 3 PANEL: SPEED, YOUTUBE, AUDIO & 3D CAMERA -->
+      <div id="panelStepCamera" class="hidden grid-cols-1 sm:grid-cols-2 gap-4">
+        <!-- Speed & Audio Card -->
+        <div class="bg-[#12131b] border border-white/10 rounded-2xl p-4 flex flex-col gap-3.5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Música, YouTube y Ritmo</h2>
+
+          <!-- Online Music Search (30s Reel Preview via iTunes Public API) -->
+          <div class="flex flex-col gap-2 bg-[#0a0b10] border border-indigo-500/30 rounded-xl p-2.5">
+            <label for="musicSearchInput" class="text-[11px] font-semibold text-indigo-200">🎧 Buscar música online (preview 30s para Reels)</label>
+            <div class="flex gap-1.5">
+              <input id="musicSearchInput" type="text" placeholder="Ej. Tu Cárcel Enanitos Verdes" class="flex-1 text-xs bg-[#12131b] border border-white/15 rounded-lg px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-indigo-400" />
+              <button id="musicSearchBtn" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">Buscar</button>
+            </div>
+            <div id="musicResultsList" class="hidden flex-col gap-1.5 max-h-40 overflow-y-auto pt-1"></div>
+          </div>
+
+          <!-- Audio Sync Controls (Start/End Range + Presets + Auto-Fit Speed) -->
+          <div id="audioSyncBox" class="hidden flex-col gap-2.5 bg-[#0a0b10] border border-emerald-500/25 rounded-xl p-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] text-emerald-300 font-medium">🎚️ Rango de audio</span>
+              <div class="flex items-center gap-1">
+                <button id="rangePresetFullBtn" type="button" class="px-2 py-0.5 rounded-md bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-200 text-[10px] font-semibold transition">Casi completo</button>
+                <button id="rangePreset30Btn" type="button" class="px-2 py-0.5 rounded-md bg-white/5 hover:bg-emerald-600/25 border border-white/10 text-zinc-300 text-[10px] font-semibold transition">30s</button>
+                <button id="rangePreset60Btn" type="button" class="px-2 py-0.5 rounded-md bg-white/5 hover:bg-emerald-600/25 border border-white/10 text-zinc-300 text-[10px] font-semibold transition">60s</button>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-zinc-300">⏱️ Inicio:</span>
+              <span id="audioStartVal" class="font-code text-emerald-200">0.0 s</span>
+            </div>
+            <input id="audioStartRange" type="range" min="0" max="25" step="0.5" value="0" class="w-full" />
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-zinc-300">🏁 Fin:</span>
+              <span id="audioEndVal" class="font-code text-emerald-200">0.0 s</span>
+            </div>
+            <input id="audioEndRange" type="range" min="5" max="300" step="0.5" value="30" class="w-full" />
+            <button id="autoSyncSpeedBtn" type="button" class="w-full py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-200 text-[11px] font-semibold transition">
+              ⚡ Auto-ajustar velocidad del código a la duración del audio
+            </button>
+          </div>
+
+          <!-- YouTube Audio Import & Sync -->
+          <div class="flex flex-col gap-2 bg-[#0a0b10] border border-white/10 rounded-xl p-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <label for="ytUrlInput" class="text-[11px] font-medium text-zinc-300">▶️ Importar audio de YouTube</label>
+              <div class="flex items-center gap-1.5">
+                <span id="ytDurationBadge" class="hidden text-[10px] font-code px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-200">0:00</span>
+                <span id="ytStatusBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-zinc-400">Listo</span>
+              </div>
+            </div>
+            <div class="flex gap-1.5">
+              <input id="ytUrlInput" type="url" placeholder="https://youtube.com/watch?v=..." class="flex-1 text-xs bg-[#12131b] border border-white/15 rounded-lg px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-rose-500" />
+              <button id="loadYtBtn" type="button" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition">Importar</button>
+            </div>
+            <div id="ytPlayerWrap" class="hidden flex-col gap-1.5">
+              <div class="relative w-full aspect-video rounded-lg overflow-hidden bg-black border border-white/10">
+                <iframe id="ytIframe" class="w-full h-full" title="Reproductor de YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+              </div>
+              <div class="flex items-center justify-between text-[10px] text-zinc-400">
+                <span>Modo referencia (iframe): sincroniza la letra en pantalla; para mezclar audio en el video usa el servidor local o un MP3.</span>
+                <button id="clearYtBtn" type="button" class="text-rose-400 hover:text-rose-300 ml-2 shrink-0">Quitar</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Local MP3 Audio (Included in Auto-Download Video!) -->
+          <div class="flex flex-col gap-1.5">
+            <span class="text-xs text-zinc-300">🎵 Audio MP3/WAV (se mezcla en el video descargado)</span>
+            <div class="flex items-center gap-2">
+              <label for="audioUpload" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-xs text-emerald-200 cursor-pointer transition">
+                Cargar MP3
+              </label>
+              <input id="audioUpload" type="file" accept="audio/*" class="hidden" />
+              <span id="audioName" class="text-[11px] text-zinc-400 truncate flex-1">Sin audio cargado</span>
+              <button id="clearAudioBtn" type="button" class="hidden text-[11px] text-rose-400 hover:text-rose-300">Quitar</button>
+            </div>
+            <audio id="songAudio" class="hidden" crossorigin="anonymous"></audio>
+          </div>
+
+          <div class="pt-1 border-t border-white/10">
+            <span class="block text-[11px] text-zinc-400 mb-1.5">Velocidad rápida</span>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" data-speed-preset="balada" class="speed-preset-btn py-1.5 rounded-lg text-[11px] font-medium bg-white/5 hover:bg-rose-600/25 border border-white/10 text-zinc-200 transition">Balada</button>
+              <button type="button" data-speed-preset="normal" class="speed-preset-btn py-1.5 rounded-lg text-[11px] font-medium bg-rose-600/20 border border-rose-500/40 text-rose-200 transition">Normal</button>
+              <button type="button" data-speed-preset="rap" class="speed-preset-btn py-1.5 rounded-lg text-[11px] font-medium bg-white/5 hover:bg-rose-600/25 border border-white/10 text-zinc-200 transition">Rápida</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-zinc-300">Velocidad de escritura</span>
+              <span id="speedVal" class="font-code text-rose-400">55 ms/letra</span>
+            </div>
+            <input id="speedRange" type="range" min="15" max="180" value="55" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-zinc-300">Pausa al cambiar línea</span>
+              <span id="linePauseVal" class="font-code text-rose-400">280 ms</span>
+            </div>
+            <input id="linePauseRange" type="range" min="0" max="1200" step="20" value="280" class="w-full" />
+          </div>
+
+          <div class="flex items-center justify-between pt-1 border-t border-white/10">
+            <label for="manualBeatToggle" class="text-xs text-amber-200 cursor-pointer">🥁 Avanzar cada línea al ritmo (Enter)</label>
+            <input id="manualBeatToggle" type="checkbox" class="w-4 h-4 accent-amber-500 cursor-pointer" />
+          </div>
+
+          <div class="flex items-center justify-between">
+            <label for="keySoundToggle" class="text-xs text-zinc-300 cursor-pointer">Sonido suave de tecleo</label>
+            <input id="keySoundToggle" type="checkbox" class="w-4 h-4 accent-rose-600 cursor-pointer" />
+          </div>
+
+          <div class="flex items-center justify-between">
+            <label for="countdownToggle" class="text-xs text-zinc-300 cursor-pointer">Cuenta regresiva 3-2-1 en Pantalla Limpia</label>
+            <input id="countdownToggle" type="checkbox" checked class="w-4 h-4 accent-rose-600 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- 3D Camera Dynamics & Export Card -->
+        <div class="bg-[#12131b] border border-white/10 rounded-2xl p-4 flex flex-col gap-3.5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Dinámica de Cámara 3D</h2>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-zinc-300">Ángulo base 3D</span>
+              <span id="tiltVal" class="font-code text-rose-400">9°</span>
+            </div>
+            <input id="tiltRange" type="range" min="0" max="22" value="9" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-zinc-300">Zoom base</span>
+              <span id="zoomVal" class="font-code text-rose-400">100%</span>
+            </div>
+            <input id="zoomRange" type="range" min="85" max="125" value="100" class="w-full" />
+          </div>
+
+          <div class="flex items-center justify-between">
+            <label for="driftToggle" class="text-xs text-zinc-300 cursor-pointer">Movimiento flotante 3D</label>
+            <input id="driftToggle" type="checkbox" checked class="w-4 h-4 accent-rose-600 cursor-pointer" />
+          </div>
+
+          <div class="flex items-center justify-between">
+            <label for="audioReactiveToggle" class="text-xs text-zinc-300 cursor-pointer">🔊 Pulso de cámara al ritmo del bajo</label>
+            <input id="audioReactiveToggle" type="checkbox" checked class="w-4 h-4 accent-rose-600 cursor-pointer" />
+          </div>
+
+          <div class="flex items-center justify-between gap-2">
+            <label for="cameraStyleSelect" class="text-xs text-zinc-300">Intensidad 3D</label>
+            <select id="cameraStyleSelect" class="text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-2.5 py-1.5 text-zinc-200">
+              <option value="suave">Suave</option>
+              <option value="cinematico" selected>Cinemático</option>
+              <option value="dramatico">Dramático (Reel viral)</option>
+            </select>
+          </div>
+
+          <div class="flex items-center justify-between gap-2">
+            <label for="exportQualitySelect" class="text-xs text-zinc-300">Calidad de video</label>
+            <select id="exportQualitySelect" class="text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-2.5 py-1.5 text-zinc-200">
+              <option value="fhd60" selected>1080p Full HD • 60 FPS</option>
+              <option value="hd30">720p HD • 30 FPS</option>
+              <option value="fast30">540p Rápido • 30 FPS</option>
+            </select>
+          </div>
+
+          <div class="mt-auto bg-emerald-950/30 border border-emerald-500/25 rounded-xl p-3 text-[11px] text-zinc-300 leading-relaxed flex flex-col gap-2">
+            <div>
+              <strong class="text-emerald-300">Descarga directa sin instalar nada:</strong><br />
+              Pulsa <strong class="text-white">⏺️ Grabar y Descargar Video</strong> arriba. La app grabará toda la animación 9:16 (con tu MP3 si cargaste uno) y descargará el archivo automáticamente al terminar.
+            </div>
+            <button id="autoExportSecondaryBtn" type="button" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">
+              ⏺️ Grabar y Descargar Video Ahora
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Persistent Compact Next-Step Helper Bar -->
+      <div class="bg-[#12131b]/70 border border-white/10 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+        <span>💾 Guardado automático activo • Listo para exportar en 9:16.</span>
+        <button id="goRecQuickBtn" type="button" class="text-emerald-400 hover:text-emerald-300 font-semibold transition">
+          ⏺️ Grabar y Descargar Video →
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modular Application Scripts (works directly over file:// and HTTP) -->
+  <script src="js/assets.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/converter.js"></script>
+  <script src="js/tokenizer.js"></script>
+  <script src="js/sync.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/ai-bg.js"></script>
+  <script src="js/fx.js"></script>
+  <script src="js/exporter.js"></script>
+  <script src="js/camera.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
