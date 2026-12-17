@@ -115,6 +115,9 @@
 
     d.codeBody.classList.toggle('is-typing', state.isPlaying);
     d.codeBody.classList.toggle('all-revealed', state.isFinished);
+    if (snapImmediate && (state.currentLine || 0) === 0 && (state.currentChar || 0) === 0) {
+      state.playbackElapsedSec = 0;
+    }
 
     const lang = (d.langSelect && d.langSelect.value) || 'python';
     const indentUnit = CLS.getIndentUnit ? CLS.getIndentUnit(lang) : 4;
@@ -224,6 +227,21 @@
     });
   }
 
+  function applyVocalEasing(r, curve) {
+    const clamped = Math.max(0, Math.min(1, r));
+    if (curve === 'smooth') {
+      const smoothstep = clamped * clamped * (3 - 2 * clamped);
+      return 0.78 * clamped + 0.22 * smoothstep;
+    }
+    if (curve === 'groove') {
+      return Math.pow(clamped, 0.90);
+    }
+    if (curve === 'punch') {
+      return Math.pow(clamped, 0.82);
+    }
+    return clamped;
+  }
+
   // Weighted 3-phase character progress: rapid boilerplate prefix -> vocal-locked lyric -> rapid closing suffix
   function computeTargetCharForItem(item, lineLen, lookupT) {
     if (lineLen <= 0 || lookupT < item.startSec) return 0;
@@ -242,7 +260,7 @@
       const rawRatio = Math.max(0, Math.min(1, (lookupT - item.startSec) / span));
       const easedRatio = item.isIntro
         ? (rawRatio * 0.72 + (rawRatio * rawRatio * (3 - 2 * rawRatio)) * 0.28)
-        : rawRatio;
+        : applyVocalEasing(rawRatio, item.easingCurve);
       return Math.min(lineLen, Math.floor(easedRatio * (lineLen + 1)));
     }
 
@@ -267,7 +285,8 @@
 
     if (lyricLen > 0 && lookupT < lyricEndSec) {
       const lSpan = Math.max(0.04, lyricEndSec - lyricStartSec);
-      const lRatio = Math.max(0, Math.min(1, (lookupT - lyricStartSec) / lSpan));
+      const rawLRatio = Math.max(0, Math.min(1, (lookupT - lyricStartSec) / lSpan));
+      const lRatio = applyVocalEasing(rawLRatio, item.easingCurve);
       return Math.min(lyricEndIdx, prefixLen + Math.floor(lRatio * lyricLen) + 1);
     }
 
@@ -289,9 +308,26 @@
     if (!forceSync && !state.isPlaying) return false;
     if (d.manualBeatToggle && d.manualBeatToggle.checked) return false;
     if (!state.codeSchedule || state.codeSchedule.length !== state.lines.length || state.lines.length === 0) return false;
-    if (!forceSync && !state.ytSyncActive && d.songAudio.paused && !d.songAudio.ended) return false;
+    if (!forceSync && !state.ytSyncActive && d.songAudio && d.songAudio.paused && !d.songAudio.ended) return false;
 
-    const curT = state.ytSyncActive ? (Number(state.ytCurrentTimeSec) || 0) : (d.songAudio.currentTime || 0);
+    const startSec = Math.max(0, Number(state.audioStartSec) || 0);
+    let curT = state.ytSyncActive
+      ? (Number(state.ytCurrentTimeSec) || 0)
+      : (d.songAudio ? (Number(d.songAudio.currentTime) || 0) : 0);
+
+    // Mid-song minute selection guard: start cleanly at audioStartSec without stalling on pre-range timestamps
+    if (startSec > 0) {
+      if (!state.ytSyncActive && state.audioUrl && d.songAudio && state.isPlaying && !d.songAudio.ended && curT < startSec - 0.6) {
+        const canSeek = (typeof d.songAudio.readyState !== 'number') || d.songAudio.readyState >= 1;
+        if (canSeek) {
+          try { d.songAudio.currentTime = startSec; } catch (e) {}
+        }
+        curT = startSec;
+      } else if (forceSync && curT === 0) {
+        curT = startSec;
+      }
+    }
+
     if (d.audioClockLabel) {
       d.audioClockLabel.textContent = CLS.formatSecondsLabel(curT);
     }
@@ -303,22 +339,22 @@
 
     const sched = state.codeSchedule;
     const lastIdx = sched.length - 1;
-    const startSec = Number(state.audioStartSec) || 0;
     const endLimit = (state.audioEndSec && isFinite(state.audioEndSec) && state.audioEndSec > startSec + 0.5)
       ? Number(state.audioEndSec)
       : Infinity;
 
     // Check if entire code schedule, selected range end, or audio finished
-    const audioEnded = !state.ytSyncActive && d.songAudio.ended;
+    const audioEnded = !state.ytSyncActive && Boolean(d.songAudio && d.songAudio.ended);
     const reachedEndSec = isFinite(endLimit) && curT >= endLimit;
-    const reachedScheduleEnd = lookupT >= sched[lastIdx].endSec + 0.35;
+    const validScheduleForRange = !(startSec > 0 && sched[lastIdx].endSec < startSec - 1.0);
+    const reachedScheduleEnd = validScheduleForRange && lookupT >= sched[lastIdx].endSec + 0.35;
     if (audioEnded || reachedEndSec || reachedScheduleEnd) {
       state.currentLine = lastIdx;
       state.currentChar = state.lines[lastIdx].length;
       state.typedChars = state.totalChars;
       state.lastAudioSyncedCharKey = lastIdx + ':' + state.currentChar + ':' + syncOffsetSec.toFixed(2);
       if (state.isPlaying) {
-        if (!state.ytSyncActive && state.audioUrl && !d.songAudio.paused) {
+        if (!state.ytSyncActive && state.audioUrl && d.songAudio && !d.songAudio.paused) {
           try { d.songAudio.pause(); } catch (e) {}
         }
         if (CLS.onTypingFinished) CLS.onTypingFinished();
@@ -338,13 +374,13 @@
         targetLine = i;
         targetChar = 0;
         break;
-      } else if (lookupT >= item.startSec && lookupT <= item.endSec) {
+      } else if (lookupT >= item.endSec) {
+        targetLine = i;
+        targetChar = lineLen;
+      } else {
         targetLine = i;
         targetChar = computeTargetCharForItem(item, lineLen, lookupT);
         break;
-      } else {
-        targetLine = i;
-        targetChar = lineLen;
       }
     }
 
@@ -391,10 +427,148 @@
 
   let lastFrameTimeSec = 0;
   let lastTrackedLine = -1;
+  let wasPlayingLastFrame = false;
+  let lastElapsedTypedChars = 0;
+  let lastIntroHookArtUrl = '__unset__';
   let pointerHoverX = 0;
   let pointerHoverY = 0;
   let pointerListenerReady = false;
   const camVel = { tx: 0, ty: 0, tz: 0, scale: 0, rotX: 0, rotY: 0, rotZ: 0 };
+
+  function getIntroHookState() {
+    const d = CLS.dom || {};
+    const state = CLS.state || {};
+    const enabled = state.introHookEnabled !== undefined
+      ? Boolean(state.introHookEnabled)
+      : (d.introHookToggle ? Boolean(d.introHookToggle.checked) : true);
+
+    const langKey = (d.langSelect && d.langSelect.value) || 'python';
+    const langMeta = (CLS.LANG_META && CLS.LANG_META[langKey]) || { badge: 'CODE', label: 'Code' };
+    const langBadge = langMeta.badge || (d.titlebarLang && d.titlebarLang.textContent.trim()) || 'CODE';
+    const langName = (langMeta.label || langBadge).split('•')[0].trim();
+    const title = (d.songTitleInput && d.songTitleInput.value.trim())
+      || (d.footerTrackTitle && d.footerTrackTitle.textContent.trim())
+      || 'Sin título';
+    const artist = (d.artistInput && d.artistInput.value.trim())
+      || (d.footerTrackArtist && d.footerTrackArtist.textContent.trim())
+      || 'Code Lyrics Studio';
+    const coverArtUrl = state.coverArtUrl || null;
+
+    if (!enabled || !state.isPlaying) {
+      return { active: false, opacity: 0, scale: 0.94, translateY: 12, elapsedSec: 0, title, artist, langBadge, langName, coverArtUrl };
+    }
+
+    const startSec = Number(state.audioStartSec) || 0;
+    let relSec;
+    if (state.ytSyncActive) {
+      relSec = (Number(state.ytCurrentTimeSec) || 0) - startSec;
+    } else if (state.audioUrl && d.songAudio && !d.songAudio.paused && !d.songAudio.ended) {
+      relSec = (Number(d.songAudio.currentTime) || 0) - startSec;
+    } else {
+      relSec = Number(state.playbackElapsedSec) || 0;
+    }
+
+    if (relSec < -0.05 || relSec >= 1.9) {
+      return { active: false, opacity: 0, scale: 1.04, translateY: -10, elapsedSec: Math.max(0, relSec), title, artist, langBadge, langName, coverArtUrl };
+    }
+
+    const elapsedSec = Math.max(0, relSec);
+    const fadeInDur = 0.3;
+    const fadeOutStart = 1.45;
+    const totalDur = 1.9;
+    let opacity = 1;
+    let scale = 1;
+    let translateY = 0;
+
+    if (elapsedSec < fadeInDur) {
+      const p = Math.max(0, Math.min(1, elapsedSec / fadeInDur));
+      const ease = 1 - Math.pow(1 - p, 3);
+      opacity = ease;
+      scale = 0.9 + 0.1 * ease;
+      translateY = (1 - ease) * 14;
+    } else if (elapsedSec > fadeOutStart) {
+      const p = Math.max(0, Math.min(1, (elapsedSec - fadeOutStart) / (totalDur - fadeOutStart)));
+      const ease = p * p * (3 - 2 * p);
+      opacity = Math.max(0, 1 - ease);
+      scale = 1 + 0.04 * ease;
+      translateY = -10 * ease;
+    }
+
+    return {
+      active: opacity > 0.004,
+      opacity,
+      scale,
+      translateY,
+      elapsedSec,
+      title,
+      artist,
+      langBadge,
+      langName,
+      coverArtUrl
+    };
+  }
+
+  function updateIntroHookOverlay(hook) {
+    const d = CLS.dom || {};
+    const overlay = d.introHookOverlay;
+    if (!overlay) return;
+
+    if (hook && hook.active) {
+      if (d.introHookTitle && d.introHookTitle.textContent !== hook.title) {
+        d.introHookTitle.textContent = hook.title;
+      }
+      if (d.introHookArtist && d.introHookArtist.textContent !== hook.artist) {
+        d.introHookArtist.textContent = hook.artist;
+      }
+      if (d.introHookLang && d.introHookLang.textContent !== hook.langName) {
+        d.introHookLang.textContent = hook.langName;
+      }
+      if (d.introHookArt) {
+        const nextUrl = hook.coverArtUrl || '';
+        if (lastIntroHookArtUrl !== nextUrl) {
+          lastIntroHookArtUrl = nextUrl;
+          if (d.introHookArt.tagName === 'IMG') {
+            if (nextUrl) {
+              d.introHookArt.src = nextUrl;
+              d.introHookArt.classList.remove('hidden');
+            } else {
+              d.introHookArt.removeAttribute('src');
+            }
+          } else {
+            d.introHookArt.style.backgroundImage = nextUrl ? 'url("' + nextUrl + '")' : '';
+            if (nextUrl) {
+              d.introHookArt.style.backgroundSize = 'cover';
+              d.introHookArt.style.backgroundPosition = 'center';
+            }
+            d.introHookArt.classList.toggle('has-cover', Boolean(nextUrl));
+          }
+        }
+        d.introHookArt.classList.add('spinning');
+      }
+
+      overlay.classList.remove('hidden');
+      overlay.classList.add('active');
+      overlay.style.transition = 'none';
+      overlay.style.opacity = hook.opacity.toFixed(3);
+      const card = overlay.querySelector ? overlay.querySelector('.intro-hook-card') : null;
+      const tf = 'translate3d(0, ' + hook.translateY.toFixed(2) + 'px, 0) scale(' + hook.scale.toFixed(4) + ')';
+      if (card) {
+        card.style.transition = 'none';
+        card.style.transform = tf;
+      } else {
+        overlay.style.transform = tf;
+      }
+    } else {
+      if (!overlay.classList.contains('hidden') || overlay.classList.contains('active') || overlay.style.opacity !== '0') {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('active');
+        overlay.style.opacity = '0';
+        if (d.introHookArt) {
+          d.introHookArt.classList.remove('spinning');
+        }
+      }
+    }
+  }
 
   function ensurePointerParallaxListener() {
     if (pointerListenerReady) return;
@@ -432,12 +606,39 @@
     // Drive code typing directly from audio clock if timeline mode is active
     stepAudioTimelineSync();
 
+    // Track elapsed playback duration smoothly for intro hook & timed overlays
+    const atOrigin = (state.currentLine || 0) === 0 && (state.currentChar || 0) === 0;
+    if (state.isPlaying) {
+      if (atOrigin && (!wasPlayingLastFrame || lastElapsedTypedChars > 0)) {
+        state.playbackElapsedSec = 0;
+      }
+      state.playbackElapsedSec = (Number(state.playbackElapsedSec) || 0) + dt;
+    } else if (atOrigin || state.isFinished) {
+      state.playbackElapsedSec = 0;
+    }
+    wasPlayingLastFrame = Boolean(state.isPlaying);
+    lastElapsedTypedChars = state.typedChars || 0;
+
+    // Animate the Intro Hook Card overlay (0..1.9s)
+    updateIntroHookOverlay(getIntroHookState());
+
+    let audioClockSec = 0;
+    if (state.ytSyncActive) {
+      audioClockSec = Number(state.ytCurrentTimeSec) || 0;
+    } else if (state.audioUrl && d.songAudio) {
+      audioClockSec = Number(d.songAudio.currentTime) || 0;
+    }
+
     if (d.audioClockLabel) {
       if (state.ytSyncActive) {
-        d.audioClockLabel.textContent = CLS.formatSecondsLabel(state.ytCurrentTimeSec || 0);
-      } else if (state.audioUrl && !d.songAudio.paused) {
-        d.audioClockLabel.textContent = CLS.formatSecondsLabel(d.songAudio.currentTime || 0);
+        d.audioClockLabel.textContent = CLS.formatSecondsLabel(audioClockSec);
+      } else if (state.audioUrl && d.songAudio && !d.songAudio.paused) {
+        d.audioClockLabel.textContent = CLS.formatSecondsLabel(audioClockSec);
       }
+    }
+
+    if (CLS.waveform && CLS.waveform.draw) {
+      CLS.waveform.draw(audioClockSec);
     }
 
     // Sample real audio spectrum (or smooth fallback) + render live ambient particles
@@ -603,6 +804,8 @@
   }
 
   CLS.getActiveKaraokeState = getActiveKaraokeState;
+  CLS.getIntroHookState = getIntroHookState;
+  CLS.updateIntroHookOverlay = updateIntroHookOverlay;
   CLS.updateProgressUI = updateProgressUI;
   CLS.updateScrollAndCursorTargets = updateScrollAndCursorTargets;
   CLS.renderCodeFrame = renderCodeFrame;

@@ -146,6 +146,19 @@
     fast30: { width: 540, height: 960, fps: 30, bitrate: 3500000, label: '540p Rápido • 30 FPS' }
   };
 
+  CLS.ASPECT_RATIOS = {
+    '9:16': { label: '9:16 TikTok / Reels', baseW: 540, baseH: 960, fhdW: 1080, fhdH: 1920, hdW: 720, hdH: 1280, fastW: 540, fastH: 960 },
+    '1:1': { label: '1:1 Instagram Cuadrado', baseW: 720, baseH: 720, fhdW: 1080, fhdH: 1080, hdW: 720, hdH: 720, fastW: 540, fastH: 540 },
+    '16:9': { label: '16:9 YouTube Horizontal', baseW: 960, baseH: 540, fhdW: 1920, fhdH: 1080, hdW: 1280, hdH: 720, fastW: 960, fastH: 540 }
+  };
+
+  CLS.CODE_FONTS = {
+    jetbrains: { label: 'JetBrains Mono', css: "'JetBrains Mono', monospace", canvas: '"JetBrains Mono", monospace' },
+    fira: { label: 'Fira Code', css: "'Fira Code', monospace", canvas: '"Fira Code", monospace' },
+    space: { label: 'Space Mono', css: "'Space Mono', monospace", canvas: '"Space Mono", monospace' },
+    ibm: { label: 'IBM Plex Mono', css: "'IBM Plex Mono', monospace", canvas: '"IBM Plex Mono", monospace' }
+  };
+
   CLS.PRESETS = {
     primera: {
       displayMode: 'window',
@@ -195,6 +208,56 @@ if (you.areHonest) {
 // she's heard before
 
 I.dontWannaBe(you, { anymore: true });`
+    },
+    amor_lofi: {
+      displayMode: 'love',
+      filename: 'amor_lofi.py',
+      title: 'Amor a Medianoche',
+      artist: 'Lo-Fi Beats',
+      lang: 'python',
+      cursor: 'bar',
+      accent: 'red',
+      bg: 'dyn-aurora',
+      cameraStyle: 'suave',
+      code: `# Lo-Fi Beats · Amor a Medianoche
+def latido(tu, yo):
+    while lluvia.is_falling:
+        escuchar("tu voz en loop")
+    recuerdo = Heart("primera vez")
+
+    if noche.esta_calma and tu.estas_aqui:
+        return "quédate un rato más"
+
+    for estrella in cielo:
+        pedir_deseo(tu.nombre)
+
+    # siempre vuelvo a ti
+    return promise("hasta el amanecer")`
+    },
+    synthwave_code: {
+      displayMode: 'cyber-hud',
+      filename: 'synthwave_84.ts',
+      title: 'Neon Horizon 1984',
+      artist: 'Synthwave Drive',
+      lang: 'typescript',
+      cursor: 'block',
+      accent: 'purple',
+      bg: 'dyn-synthwave',
+      cameraStyle: 'dramatico',
+      code: `// Synthwave Drive · Neon Horizon 1984
+async function midnightDrive(speed: number): Promise<void> {
+  const horizon = "luces de neón en el asfalto";
+  while (night.isEndless) {
+    await cruise(horizon, { synth: true, speed });
+  }
+
+  if (heart.frequency > 120) {
+    console.log("no mires atrás, acelera");
+  }
+
+  // echo in the neon grid
+  return forever("1984");
+}`
     }
   };
 

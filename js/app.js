@@ -497,6 +497,7 @@
       state.currentChar = 0;
       state.typedChars = 0;
       state.tapCursorIdx = 0;
+      state.playbackElapsedSec = 0;
       if (state.audioUrl) {
         try {
           d.songAudio.currentTime = state.audioStartSec || 0;
@@ -662,6 +663,52 @@
       d.stageWatermark.classList.toggle('hidden', !wm);
     }
 
+    // Multi-format stage aspect ratio & proportional FX canvas
+    const ratioKey = (d.aspectRatioSelect && d.aspectRatioSelect.value) || state.aspectRatio || '9:16';
+    state.aspectRatio = ratioKey;
+    const stageEl = d.stageWrapper || document.getElementById('stageWrapper');
+    if (stageEl) {
+      stageEl.classList.toggle('aspect-1-1', ratioKey === '1:1');
+      stageEl.classList.toggle('aspect-16-9', ratioKey === '16:9');
+    }
+    if (d.fxCanvas) {
+      const fxDims = ratioKey === '1:1'
+        ? { w: 440, h: 440 }
+        : ratioKey === '16:9'
+          ? { w: 520, h: 293 }
+          : { w: 390, h: 693 };
+      if (d.fxCanvas.width !== fxDims.w || d.fxCanvas.height !== fxDims.h) {
+        d.fxCanvas.width = fxDims.w;
+        d.fxCanvas.height = fxDims.h;
+      }
+    }
+
+    // Code font family & size
+    const fontKey = (d.codeFontSelect && d.codeFontSelect.value) || state.codeFont || 'jetbrains';
+    state.codeFont = fontKey;
+    const fallbackFonts = {
+      jetbrains: "'JetBrains Mono', monospace",
+      fira: "'Fira Code', monospace",
+      space: "'Space Mono', monospace",
+      ibm: "'IBM Plex Mono', monospace"
+    };
+    const fontEntry = CLS.CODE_FONTS && CLS.CODE_FONTS[fontKey];
+    const fontCss = (fontEntry && fontEntry.css) || fallbackFonts[fontKey] || fallbackFonts.jetbrains;
+    document.documentElement.style.setProperty('--code-font', fontCss);
+
+    const rawFontSize = d.codeFontSizeRange ? Number(d.codeFontSizeRange.value) : Number(state.codeFontSize);
+    const fontSizePx = Math.max(10, Math.min(16, isFinite(rawFontSize) && rawFontSize > 0 ? rawFontSize : 12));
+    state.codeFontSize = fontSizePx;
+    document.documentElement.style.setProperty('--code-size', fontSizePx + 'px');
+    if (d.codeFontSizeVal) {
+      d.codeFontSizeVal.textContent = (Number.isInteger(fontSizePx) ? String(fontSizePx) : fontSizePx.toFixed(1)) + ' px';
+    }
+
+    // Intro Hook Card enabled toggle
+    if (d.introHookToggle) {
+      state.introHookEnabled = Boolean(d.introHookToggle.checked);
+    }
+
     const fname = d.filenameInput.value.trim() || 'cancion.py';
     d.tabFilename.textContent = fname;
     const bcFile = document.getElementById('vscodeBreadcrumbFile');
@@ -672,10 +719,14 @@
     d.footerLangLabel.textContent = meta.label;
 
     const trackTitle = d.songTitleInput.value.trim() || 'Sin título';
+    const trackArtist = d.artistInput.value.trim() || 'Code Lyrics Studio';
     d.footerTrackTitle.textContent = trackTitle;
     const diLabel = document.getElementById('diTrackLabel');
     if (diLabel) diLabel.textContent = trackTitle;
-    d.footerTrackArtist.textContent = d.artistInput.value.trim() || 'Code Lyrics Studio';
+    d.footerTrackArtist.textContent = trackArtist;
+    if (d.introHookTitle) d.introHookTitle.textContent = trackTitle;
+    if (d.introHookArtist) d.introHookArtist.textContent = trackArtist;
+    if (d.introHookLang) d.introHookLang.textContent = meta.badge;
     d.windowFooter.classList.toggle('hidden', !d.footerToggle.checked);
     CLS.savePreferences();
   }
@@ -752,6 +803,66 @@
       setDisplayMode('window');
       applyVisualSettings();
       applyBackground('pure-dark');
+    } else if (pack === 'amor-viral') {
+      d.accentSelect.value = 'red';
+      if (d.syntaxThemeSelect) d.syntaxThemeSelect.value = 'catppuccin';
+      d.cursorStyleSelect.value = 'bar';
+      d.cameraStyleSelect.value = 'cinematico';
+      d.tiltRange.value = '8';
+      d.bgBlurRange.value = '2';
+      if (d.particlesToggle) d.particlesToggle.checked = true;
+      if (d.particleStyleSelect) d.particleStyleSelect.value = 'hearts';
+      d.echoToggle.checked = true;
+      d.keySoundToggle.checked = false;
+      state.centerLock = true;
+      state.followCursor = true;
+      state.focusMode = true;
+      state.cinemaHud = true;
+      state.bassPulse = false;
+      state.decoderMode = false;
+      setDisplayMode('love');
+      applyVisualSettings();
+      applyBackground('setup-bedroom');
+    } else if (pack === 'aurora-lofi') {
+      d.accentSelect.value = 'cyan';
+      if (d.syntaxThemeSelect) d.syntaxThemeSelect.value = 'tokyo';
+      d.cursorStyleSelect.value = 'bar';
+      d.cameraStyleSelect.value = 'suave';
+      d.tiltRange.value = '7';
+      d.bgBlurRange.value = '2';
+      if (d.particlesToggle) d.particlesToggle.checked = true;
+      if (d.particleStyleSelect) d.particleStyleSelect.value = 'bokeh';
+      d.echoToggle.checked = true;
+      d.keySoundToggle.checked = false;
+      state.centerLock = true;
+      state.followCursor = true;
+      state.focusMode = true;
+      state.decoderMode = true;
+      state.bassPulse = false;
+      state.cinemaHud = false;
+      setDisplayMode('dynamic-island');
+      applyVisualSettings();
+      applyBackground('dyn-aurora');
+    } else if (pack === 'retro-98') {
+      d.accentSelect.value = 'purple';
+      if (d.syntaxThemeSelect) d.syntaxThemeSelect.value = 'monokai';
+      d.cursorStyleSelect.value = 'block';
+      d.cameraStyleSelect.value = 'dramatico';
+      d.tiltRange.value = '10';
+      d.bgBlurRange.value = '1';
+      if (d.particlesToggle) d.particlesToggle.checked = true;
+      if (d.particleStyleSelect) d.particleStyleSelect.value = 'matrix';
+      d.echoToggle.checked = false;
+      d.keySoundToggle.checked = true;
+      state.centerLock = true;
+      state.followCursor = true;
+      state.focusMode = true;
+      state.bassPulse = true;
+      state.decoderMode = false;
+      state.cinemaHud = false;
+      setDisplayMode('retro98');
+      applyVisualSettings();
+      applyBackground('dyn-synthwave');
     }
     updateToggleChips();
     startPlayback(true);
@@ -778,6 +889,11 @@
     if (tab === 'sync') {
       ensureSyncedVersesFromTextarea();
       renderVerseSyncEditor();
+      updateMinuteRangeInputs();
+      updateMusicDetectBadges();
+      if (CLS.waveform && typeof CLS.waveform.draw === 'function') {
+        CLS.waveform.draw();
+      }
     }
   }
 
@@ -851,54 +967,291 @@
     }
   }
 
+  let lastWaveformUrl = null;
+  function decodeWaveformForCurrentAudio() {
+    if (CLS.waveform && typeof CLS.waveform.decodeAudioUrl === 'function' && state.audioUrl) {
+      if (lastWaveformUrl !== state.audioUrl) {
+        lastWaveformUrl = state.audioUrl;
+        CLS.waveform.decodeAudioUrl(state.audioUrl);
+      }
+    }
+  }
+
   async function handleLocalAudioFileSelected(file) {
     if (!file) return;
     const blobUrl = URL.createObjectURL(file);
     state.isFullLocalTrack = true;
+    state.audioAnalysis = null;
+    state.detectedGenreHint = String(file.name || '').toLowerCase();
     state.audioSyncOffsetSec = 0;
     updateSyncOffsetUI(0);
+
+    // Parse artist & title from MP3 filename so we can auto-generate synced lyrics too
+    const parsedFile = CLS.parseArtistAndTitle
+      ? CLS.parseArtistAndTitle(file.name || '', '')
+      : { title: String(file.name || '').replace(/\.[^.]+$/, '').trim(), artist: '', fullArtist: '' };
+    if (parsedFile.title && d.songTitleInput) d.songTitleInput.value = parsedFile.title;
+    if (parsedFile.fullArtist && d.artistInput) d.artistInput.value = parsedFile.fullArtist;
+
     await CLS.loadAudioUrlForPlaybackAndExport(blobUrl, '🎵 ' + file.name, true);
+    decodeWaveformForCurrentAudio();
 
     d.songAudio.addEventListener('loadedmetadata', function onMeta() {
       d.songAudio.removeEventListener('loadedmetadata', onMeta);
-      if (d.songAudio.duration && isFinite(d.songAudio.duration)) {
-        state.audioDurationSec = d.songAudio.duration;
-        const maxRange = Math.max(1, Math.floor(d.songAudio.duration));
-        if (d.audioStartRange) d.audioStartRange.max = String(Math.max(1, maxRange - 2));
-        if (d.audioEndRange) {
-          d.audioEndRange.max = String(maxRange);
-          if (!state.audioEndSec) {
-            state.audioEndSec = Number(Math.max(1, d.songAudio.duration - 0.5).toFixed(1));
-            d.audioEndRange.value = String(state.audioEndSec);
-            if (d.audioEndVal) d.audioEndVal.textContent = state.audioEndSec.toFixed(1) + ' s';
+      if (d.songAudio.duration && isFinite(d.songAudio.duration) && d.songAudio.duration > 0) {
+        if (typeof CLS.applyAudioRangeBounds === 'function') {
+          CLS.applyAudioRangeBounds(d.songAudio.duration, true);
+        } else {
+          const dur = d.songAudio.duration;
+          state.audioDurationSec = dur;
+          const almostFull = dur > 6 ? Number((dur - 0.5).toFixed(1)) : Number(dur.toFixed(1));
+          state.audioStartSec = 0;
+          state.audioEndSec = almostFull;
+          if (d.audioStartRange) {
+            d.audioStartRange.max = String(Math.max(0, Math.floor((dur - 5) * 2) / 2));
+            d.audioStartRange.value = '0';
           }
+          if (d.audioStartVal) d.audioStartVal.textContent = '0.0 s';
+          if (d.audioEndRange) {
+            d.audioEndRange.max = String(Math.max(5, Math.ceil(dur * 2) / 2));
+            d.audioEndRange.value = String(almostFull);
+          }
+          if (d.audioEndVal) d.audioEndVal.textContent = almostFull.toFixed(1) + ' s';
         }
       }
-      ensureSyncedVersesFromTextarea();
-      CLS.computeCodeSchedule();
+      updateMinuteRangeInputs();
+      decodeWaveformForCurrentAudio();
+      if (Array.isArray(state.rawSyncedVerses) && state.rawSyncedVerses.length > 0 && CLS.adaptLrcVersesForAudio) {
+        const dur = d.songAudio.duration || state.audioDurationSec || 180;
+        const adapted = CLS.adaptLrcVersesForAudio(state.rawSyncedVerses, false, dur, state.audioStartSec, state.audioEndSec || dur);
+        state.syncedVerses = adapted;
+        d.rawLyricsInput.value = adapted.map(v => v.text).join('\n');
+        runLyricsConversion(d.langSelect.value, true);
+      } else {
+        ensureSyncedVersesFromTextarea();
+        CLS.computeCodeSchedule();
+      }
+      updateMusicDetectBadges();
       renderVerseSyncEditor();
     });
 
     state.audioTimelineEnabled = d.syncAudioTimelineToggle ? d.syncAudioTimelineToggle.checked : true;
     ensureSyncedVersesFromTextarea();
     CLS.computeCodeSchedule();
+    updateMinuteRangeInputs();
+    updateMusicDetectBadges();
     renderVerseSyncEditor();
-    CLS.showToast('MP3 cargado y sincronizado para exportar en el video');
+    CLS.showToast('🎵 MP3 cargado • Buscando letra sincronizada automáticamente...');
+
+    // Auto-fetch & generate lyrics in background from filename metadata
+    if (CLS.fetchBestLyricsForTrack && (parsedFile.title || parsedFile.artist)) {
+      const targetAudioUrl = state.audioUrl;
+      const expectedDur = (d.songAudio && d.songAudio.duration && isFinite(d.songAudio.duration) && d.songAudio.duration > 35)
+        ? d.songAudio.duration
+        : (state.audioDurationSec > 35 ? state.audioDurationSec : 0);
+      try {
+        const lyricsResult = await CLS.fetchBestLyricsForTrack(parsedFile.artist, parsedFile.title, expectedDur);
+        if (state.audioUrl !== targetAudioUrl) return; // User loaded a different track meanwhile
+        const dur = (d.songAudio && d.songAudio.duration && isFinite(d.songAudio.duration) && d.songAudio.duration > 0)
+          ? d.songAudio.duration
+          : (state.audioDurationSec > 0 ? state.audioDurationSec : 180);
+        if (lyricsResult && lyricsResult.syncedVerses && lyricsResult.syncedVerses.length > 0) {
+          state.rawSyncedVerses = lyricsResult.syncedVerses.slice();
+          const adapted = CLS.adaptLrcVersesForAudio(lyricsResult.syncedVerses, false, dur, state.audioStartSec, state.audioEndSec || dur);
+          state.syncedVerses = adapted;
+          d.rawLyricsInput.value = adapted.map(v => v.text).join('\n');
+          runLyricsConversion(d.langSelect.value, true);
+          renderVerseSyncEditor();
+          updateMusicDetectBadges();
+          CLS.showToast('⚡ MP3 + Letra sincronizada (LRC) + Código generados automáticamente');
+        } else if (lyricsResult && lyricsResult.plainLyrics) {
+          state.rawSyncedVerses = [];
+          const cleanLines = lyricsResult.plainLyrics
+            .replace(/\r\n/g, '\n')
+            .split('\n')
+            .map(l => l.trim())
+            .filter(l => l && !/^Paroles de la chanson/i.test(l))
+            .slice(0, 48);
+          const joined = cleanLines.join('\n');
+          d.rawLyricsInput.value = joined;
+          state.syncedVerses = CLS.buildEvenTimelineFromRawText(joined, Math.max(8, (state.audioEndSec || dur) - state.audioStartSec), state.audioStartSec);
+          runLyricsConversion(d.langSelect.value, true);
+          renderVerseSyncEditor();
+          updateMusicDetectBadges();
+          CLS.showToast('⚡ MP3 + Letra + Código generados automáticamente');
+        } else {
+          CLS.showToast('🎵 MP3 listo (si el archivo no tiene nombre de canción, busca la letra con 🔍)');
+        }
+      } catch (e) {
+        // Non-fatal: MP3 remains loaded and playable
+      }
+    }
   }
 
-  function applyAudioRangeChange(startSec, endSec, seekAudio) {
+  function formatMinuteFallback(sec) {
+    const safe = Math.max(0, Number(sec) || 0);
+    const totalSec = Math.round(safe);
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+  }
+
+  function formatMinuteDisplay(sec) {
+    if (typeof CLS.formatMinuteInput === 'function') {
+      return CLS.formatMinuteInput(sec);
+    }
+    return formatMinuteFallback(sec);
+  }
+
+  function parseMinuteFallback(str) {
+    if (str === null || str === undefined) return null;
+    const raw = String(str).trim().replace(/s$/i, '');
+    if (!raw) return null;
+    if (/^\d+(?:\.\d+)?$/.test(raw)) {
+      const val = parseFloat(raw);
+      return isFinite(val) && val >= 0 ? val : null;
+    }
+    const m = raw.match(/^(\d{1,3}):(\d{1,2}(?:\.\d+)?)$/);
+    if (!m) return null;
+    const mins = parseInt(m[1], 10);
+    const secs = parseFloat(m[2]);
+    if (!isFinite(mins) || !isFinite(secs) || secs < 0 || secs >= 60) return null;
+    return Number((mins * 60 + secs).toFixed(2));
+  }
+
+  function parseMinuteSafe(str) {
+    if (typeof CLS.parseMinuteInput === 'function') {
+      return CLS.parseMinuteInput(str);
+    }
+    return parseMinuteFallback(str);
+  }
+
+  function updateMinuteRangeInputs() {
+    const range = typeof CLS.getEffectiveAudioRange === 'function'
+      ? CLS.getEffectiveAudioRange()
+      : {
+          startSec: Number(state.audioStartSec) || 0,
+          endSec: Number(state.audioEndSec) || Number(state.audioDurationSec) || 30
+        };
+    const startSec = Math.max(0, Number(state.audioStartSec) || 0);
+    const rawEnd = Number(state.audioEndSec) || 0;
+    const endSec = rawEnd > startSec
+      ? rawEnd
+      : (Number(range.endSec) > startSec ? Number(range.endSec) : startSec + 30);
+
+    if (d.lyricStartMinInput) {
+      d.lyricStartMinInput.value = formatMinuteDisplay(startSec);
+    }
+    if (d.lyricEndMinInput) {
+      d.lyricEndMinInput.value = formatMinuteDisplay(endSec);
+    }
+  }
+
+  function updateMusicDetectBadges(analysisOverride) {
+    const analysis = analysisOverride !== undefined ? analysisOverride : state.audioAnalysis;
+    const prevAnalysis = state.audioAnalysis;
+    if (analysisOverride !== undefined) {
+      state.audioAnalysis = analysis;
+    }
+    const prof = typeof CLS.getActiveSongPaceProfile === 'function'
+      ? CLS.getActiveSongPaceProfile(state.syncedVerses || [])
+      : null;
+    if (analysisOverride !== undefined) {
+      state.audioAnalysis = prevAnalysis;
+    }
+    if (prof) {
+      const bpmRaw = (isFinite(Number(prof.bpm)) && Number(prof.bpm) > 0)
+        ? Math.round(Number(prof.bpm))
+        : (analysis && isFinite(Number(analysis.bpm)) && Number(analysis.bpm) > 0
+          ? Math.round(Number(analysis.bpm))
+          : 0);
+      const bpmPart = bpmRaw > 0 ? (bpmRaw + ' BPM • ') : '';
+      const label = prof.label || 'Auto';
+      const isAuto = prof.isAuto !== false;
+      if (d.songPaceBadge) {
+        d.songPaceBadge.textContent = (isAuto ? 'Auto: ' : '') + bpmPart + label;
+      }
+      if (d.musicDetectBadge) {
+        d.musicDetectBadge.textContent = (isAuto ? '🎧 Auto: ' : '🎛️ Manual: ') + bpmPart + label;
+      }
+      return;
+    }
+
+    const bpmRaw = (analysis && isFinite(Number(analysis.bpm)) && Number(analysis.bpm) > 0)
+      ? Math.round(Number(analysis.bpm))
+      : 0;
+    const isAuto = ((d.songPaceSelect && d.songPaceSelect.value) || state.songPace || 'auto') === 'auto';
+    if (d.songPaceBadge) {
+      d.songPaceBadge.textContent = bpmRaw > 0
+        ? ((isAuto ? 'Auto: ' : '') + bpmRaw + ' BPM')
+        : (isAuto ? 'Auto' : (state.songPace || 'Auto'));
+    }
+    if (d.musicDetectBadge) {
+      d.musicDetectBadge.textContent = bpmRaw > 0
+        ? ((isAuto ? '🎧 Auto: ' : '🎛️ Manual: ') + bpmRaw + ' BPM')
+        : (isAuto ? '🎧 Auto' : '🎛️ Manual');
+    }
+  }
+
+  function onAudioAnalysisReady(analysis) {
+    state.audioAnalysis = analysis || null;
+    if (analysis && isFinite(Number(analysis.durationSec)) && Number(analysis.durationSec) > 0) {
+      const aDur = Number(analysis.durationSec);
+      if (!state.audioDurationSec || state.audioDurationSec <= 0) {
+        state.audioDurationSec = aDur;
+      } else if (state.isFullLocalTrack && aDur > 35 && state.audioDurationSec <= 30 && state.audioEndSec <= 30) {
+        if (typeof CLS.applyAudioRangeBounds === 'function') {
+          CLS.applyAudioRangeBounds(aDur, true);
+        } else {
+          state.audioDurationSec = aDur;
+          state.audioEndSec = Number((aDur - 0.5).toFixed(1));
+        }
+      }
+    }
+    if (typeof CLS.computeCodeSchedule === 'function') {
+      CLS.computeCodeSchedule();
+    }
+    updateMusicDetectBadges(state.audioAnalysis);
+    updateMinuteRangeInputs();
+    if (CLS.waveform && typeof CLS.waveform.draw === 'function') {
+      CLS.waveform.draw();
+    }
+  }
+
+  function applyAudioRangeChange(newStart, newEnd, skipAudioSeek) {
+    const hasRealAudioDur = Boolean(
+      (d.songAudio && d.songAudio.duration && isFinite(d.songAudio.duration) && d.songAudio.duration > 0) ||
+      (state.audioDurationSec && isFinite(state.audioDurationSec) && state.audioDurationSec > 0)
+    );
     const range = CLS.getEffectiveAudioRange ? CLS.getEffectiveAudioRange() : { durationSec: 210 };
-    const fullDur = Math.max(2, range.durationSec || 210);
-    const clampedStart = Math.max(0, Math.min(fullDur - 1, Number(startSec) || 0));
-    const rawEnd = Number(endSec) || 0;
+    let maxVerseT = 0;
+    const srcVerses = (Array.isArray(state.rawSyncedVerses) && state.rawSyncedVerses.length > 0)
+      ? state.rawSyncedVerses
+      : (Array.isArray(state.syncedVerses) ? state.syncedVerses : []);
+    for (let i = 0; i < srcVerses.length; i++) {
+      const vt = Number(srcVerses[i] && srcVerses[i].time) || 0;
+      if (vt > maxVerseT) maxVerseT = vt;
+    }
+    const fullDur = hasRealAudioDur
+      ? Math.max(2, range.durationSec || state.audioDurationSec || 30)
+      : Math.max(2, range.durationSec || 28, maxVerseT > 0 ? maxVerseT + 8 : 0, Number(newEnd) || 0, (Number(newStart) || 0) + 10);
+
+    const clampedStart = Math.max(0, Math.min(fullDur - 1, Number(newStart) || 0));
+    const rawEnd = Number(newEnd) || 0;
     const clampedEnd = rawEnd > 0
       ? Math.max(Math.min(fullDur, clampedStart + 1), Math.min(fullDur, rawEnd))
       : 0;
 
     state.audioStartSec = Number(clampedStart.toFixed(1));
     state.audioEndSec = Number(clampedEnd.toFixed(1));
+    const effectiveEnd = state.audioEndSec > state.audioStartSec
+      ? state.audioEndSec
+      : Number(fullDur.toFixed(1));
 
-    if (d.audioStartRange) d.audioStartRange.value = String(state.audioStartSec);
+    if (d.audioStartRange) {
+      d.audioStartRange.max = String(Math.max(1, Math.floor(fullDur - 1)));
+      d.audioStartRange.value = String(state.audioStartSec);
+    }
     if (d.audioStartVal) d.audioStartVal.textContent = state.audioStartSec.toFixed(1) + ' s';
     if (d.audioEndRange) {
       d.audioEndRange.max = String(Math.max(10, Math.ceil(fullDur)));
@@ -907,48 +1260,73 @@
     if (d.audioEndVal) {
       d.audioEndVal.textContent = state.audioEndSec > 0 ? state.audioEndSec.toFixed(1) + ' s' : 'Completo';
     }
+    updateMinuteRangeInputs();
 
     if (Array.isArray(state.rawSyncedVerses) && state.rawSyncedVerses.length > 0) {
-      const isPreview = Boolean(state.audioUrl && !state.isFullLocalTrack && fullDur <= 35);
       const adapted = CLS.adaptLrcVersesForAudio(
         state.rawSyncedVerses,
-        isPreview,
+        false,
         fullDur,
         state.audioStartSec,
-        state.audioEndSec
+        effectiveEnd
       );
       state.syncedVerses = adapted;
-      d.rawLyricsInput.value = adapted.map(v => v.text).join('\n');
-      runLyricsConversion(d.langSelect.value, true);
+      if (d.rawLyricsInput) d.rawLyricsInput.value = adapted.map(v => v.text).join('\n');
+      syncVersesBackToCodeAndSchedule(false);
+      renderVerseSyncEditor();
+    } else if (d.rawLyricsInput && d.rawLyricsInput.value.trim()) {
+      const span = Math.max(4, effectiveEnd - state.audioStartSec);
+      state.syncedVerses = CLS.buildEvenTimelineFromRawText(
+        d.rawLyricsInput.value,
+        span,
+        state.audioStartSec
+      );
+      syncVersesBackToCodeAndSchedule(false);
       renderVerseSyncEditor();
     } else {
-      CLS.computeCodeSchedule();
+      if (CLS.computeCodeSchedule) CLS.computeCodeSchedule();
       renderVerseSyncEditor();
     }
+    updateMusicDetectBadges();
 
-    if (state.audioUrl && d.songAudio) {
-      try {
-        const outOfRange = d.songAudio.currentTime < state.audioStartSec ||
-          (state.audioEndSec > state.audioStartSec && d.songAudio.currentTime > state.audioEndSec);
-        if (seekAudio || outOfRange) {
+    if (!skipAudioSeek) {
+      if (state.audioUrl && d.songAudio) {
+        try {
           d.songAudio.currentTime = state.audioStartSec;
-        }
-      } catch (e) {}
+        } catch (e) {}
+      } else if (state.ytSyncActive) {
+        state.ytCurrentTimeSec = state.audioStartSec;
+      }
+      if (d.audioClockLabel) {
+        d.audioClockLabel.textContent = typeof CLS.formatSecondsLabel === 'function'
+          ? CLS.formatSecondsLabel(state.audioStartSec)
+          : state.audioStartSec.toFixed(1) + 's';
+      }
+    }
+
+    triggerLiveSyncResync();
+    if (CLS.waveform && typeof CLS.waveform.draw === 'function') {
+      CLS.waveform.draw();
     }
   }
 
   // Expose cross-module functions
+  CLS.updateMinuteRangeInputs = updateMinuteRangeInputs;
+  CLS.onAudioAnalysisReady = onAudioAnalysisReady;
   CLS.applyAudioRangeChange = applyAudioRangeChange;
   CLS.setAudioSyncOffset = setAudioSyncOffset;
+  CLS.updateSyncOffsetUI = updateSyncOffsetUI;
   CLS.startPlayback = startPlayback;
   CLS.pausePlayback = pausePlayback;
   CLS.onTypingFinished = onTypingFinished;
   CLS.playKeyClick = playKeyClick;
   CLS.updateToggleChips = updateToggleChips;
+  CLS.setDisplayMode = setDisplayMode;
   CLS.applyVisualSettings = applyVisualSettings;
   CLS.applyBackground = applyBackground;
   CLS.runLyricsConversion = runLyricsConversion;
   CLS.renderVerseSyncEditor = renderVerseSyncEditor;
+  CLS.syncVersesBackToCodeAndSchedule = syncVersesBackToCodeAndSchedule;
   CLS.highlightActiveSyncVerseRow = highlightActiveSyncVerseRow;
   CLS.loadPreset = loadPreset;
 
@@ -956,6 +1334,26 @@
   d.autoExportBtn.addEventListener('click', CLS.startAutoRecordAndDownload);
   d.autoExportSecondaryBtn.addEventListener('click', CLS.startAutoRecordAndDownload);
   d.goRecQuickBtn.addEventListener('click', CLS.startAutoRecordAndDownload);
+
+  if (d.capturePngBtn) {
+    d.capturePngBtn.addEventListener('click', () => {
+      if (typeof CLS.captureThumbnailPng === 'function') {
+        CLS.captureThumbnailPng();
+      } else {
+        CLS.showToast('Captura PNG no disponible');
+      }
+    });
+  }
+
+  if (d.songAudio) {
+    d.songAudio.addEventListener('loadedmetadata', () => {
+      if (d.songAudio.duration && isFinite(d.songAudio.duration)) {
+        state.audioDurationSec = d.songAudio.duration;
+      }
+      updateMinuteRangeInputs();
+      decodeWaveformForCurrentAudio();
+    });
+  }
 
   // Unified Step 1 Smart Song Search
   d.smartSongSearchBtn.addEventListener('click', () => {
@@ -1087,10 +1485,121 @@
     d.songPaceSelect.addEventListener('change', () => {
       state.songPace = d.songPaceSelect.value || 'auto';
       CLS.computeCodeSchedule();
+      updateMusicDetectBadges();
       triggerLiveSyncResync();
       CLS.savePreferences();
       const prof = CLS.getActiveSongPaceProfile ? CLS.getActiveSongPaceProfile() : null;
       CLS.showToast('Ritmo de sincronización: ' + (prof ? prof.label : state.songPace));
+    });
+  }
+
+  // Minute / Lyric Fragment Controls
+  function handleApplyMinuteRange() {
+    const rawStart = d.lyricStartMinInput ? d.lyricStartMinInput.value : '';
+    const rawEnd = d.lyricEndMinInput ? d.lyricEndMinInput.value : '';
+    const startSec = parseMinuteSafe(rawStart);
+    const endSec = parseMinuteSafe(rawEnd);
+    if (startSec === null || endSec === null) {
+      CLS.showToast('Formato inválido. Usa mm:ss (ej. 00:45 → 01:20)');
+      return;
+    }
+    if (startSec >= endSec) {
+      CLS.showToast('El minuto de inicio debe ser menor al minuto de fin');
+      return;
+    }
+    applyAudioRangeChange(startSec, endSec, false);
+    const range = CLS.getEffectiveAudioRange ? CLS.getEffectiveAudioRange() : { endSec: state.audioEndSec || endSec };
+    const appliedStart = formatMinuteDisplay(state.audioStartSec);
+    const appliedEnd = formatMinuteDisplay(state.audioEndSec > state.audioStartSec ? state.audioEndSec : range.endSec);
+    CLS.showToast(`Fragmento aplicado: ${appliedStart} → ${appliedEnd}`);
+  }
+
+  if (d.applyMinuteRangeBtn) {
+    d.applyMinuteRangeBtn.addEventListener('click', handleApplyMinuteRange);
+  }
+  if (d.lyricStartMinInput) {
+    d.lyricStartMinInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleApplyMinuteRange();
+      }
+    });
+  }
+  if (d.lyricEndMinInput) {
+    d.lyricEndMinInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleApplyMinuteRange();
+      }
+    });
+  }
+
+  if (d.setStartNowBtn) {
+    d.setStartNowBtn.addEventListener('click', () => {
+      const range = CLS.getEffectiveAudioRange ? CLS.getEffectiveAudioRange() : { durationSec: 210, startSec: 0, endSec: 35 };
+      const dur = Math.max(2, range.durationSec || 210);
+      const nowRaw = state.ytSyncActive
+        ? (Number(state.ytCurrentTimeSec) || 0)
+        : (d.songAudio ? (Number(d.songAudio.currentTime) || 0) : 0);
+      const nowT = Math.max(0, Math.min(Math.max(0, dur - 2), Number(nowRaw.toFixed(1))));
+      const curStart = Number(state.audioStartSec) || 0;
+      const curEnd = Number(state.audioEndSec) || 0;
+      const existingSpan = (curEnd > curStart + 2 && curEnd < dur - 1) ? (curEnd - curStart) : 35;
+      const span = Math.max(4, existingSpan || 35);
+      const nextEnd = Math.min(dur, Number((nowT + span).toFixed(1)));
+      applyAudioRangeChange(nowT, nextEnd, true);
+      CLS.showToast(`Fragmento desde ahora: ${formatMinuteDisplay(state.audioStartSec)} → ${formatMinuteDisplay(state.audioEndSec || nextEnd)}`);
+    });
+  }
+
+  if (d.jumpToChorusBtn) {
+    d.jumpToChorusBtn.addEventListener('click', () => {
+      const sourceVerses = (Array.isArray(state.rawSyncedVerses) && state.rawSyncedVerses.length > 0)
+        ? state.rawSyncedVerses
+        : (Array.isArray(state.syncedVerses) ? state.syncedVerses : []);
+      let win = null;
+      if (typeof CLS.findBestChorusWindow === 'function') {
+        win = CLS.findBestChorusWindow(sourceVerses, state.audioAnalysis, 35);
+      }
+      if (!win || !isFinite(Number(win.startSec)) || !isFinite(Number(win.endSec)) || win.endSec <= win.startSec) {
+        const range = CLS.getEffectiveAudioRange ? CLS.getEffectiveAudioRange() : { durationSec: 180 };
+        const dur = Math.max(10, range.durationSec || 180);
+        const a = state.audioAnalysis;
+        if (a && isFinite(Number(a.peakStartSec)) && isFinite(Number(a.peakEndSec)) && a.peakEndSec > a.peakStartSec + 2) {
+          win = { startSec: a.peakStartSec, endSec: a.peakEndSec, reason: 'pico de energía' };
+        } else {
+          const s = Math.max(0, Math.min(Math.max(0, dur - 35), Math.round(dur * 0.25)));
+          win = { startSec: s, endSec: Math.min(dur, s + 35), reason: 'sección central' };
+        }
+      }
+      applyAudioRangeChange(win.startSec, win.endSec, false);
+      const sLabel = formatMinuteDisplay(state.audioStartSec);
+      const eLabel = formatMinuteDisplay(state.audioEndSec > state.audioStartSec ? state.audioEndSec : win.endSec);
+      const reasonText = win.reason ? ` (${win.reason})` : '';
+      CLS.showToast(`🔥 Coro detectado: ${sLabel} → ${eLabel}${reasonText}`);
+    });
+  }
+
+  function applyQuickMinuteDuration(deltaSec) {
+    const range = CLS.getEffectiveAudioRange ? CLS.getEffectiveAudioRange() : { durationSec: 210 };
+    const dur = Math.max(2, range.durationSec || 210);
+    const start = Math.max(0, Number(state.audioStartSec) || 0);
+    const safeStart = (start + 2 >= dur) ? Math.max(0, Number((dur - deltaSec).toFixed(1))) : start;
+    const targetEnd = Math.min(dur, Number((safeStart + deltaSec).toFixed(1)));
+    applyAudioRangeChange(safeStart, targetEnd, false);
+    CLS.showToast(`Fragmento aplicado: ${formatMinuteDisplay(state.audioStartSec)} → ${formatMinuteDisplay(state.audioEndSec || targetEnd)}`);
+  }
+
+  if (d.dur30Btn) d.dur30Btn.addEventListener('click', () => applyQuickMinuteDuration(30));
+  if (d.dur45Btn) d.dur45Btn.addEventListener('click', () => applyQuickMinuteDuration(45));
+  if (d.dur60Btn) d.dur60Btn.addEventListener('click', () => applyQuickMinuteDuration(60));
+  if (d.durFullBtn) {
+    d.durFullBtn.addEventListener('click', () => {
+      const range = CLS.getEffectiveAudioRange ? CLS.getEffectiveAudioRange() : { durationSec: 210 };
+      const dur = Math.max(2, range.durationSec || 210);
+      const targetEnd = dur > 6 ? Number((dur - 0.5).toFixed(1)) : Number(dur.toFixed(1));
+      applyAudioRangeChange(0, targetEnd, false);
+      CLS.showToast(`Fragmento completo: ${formatMinuteDisplay(0)} → ${formatMinuteDisplay(state.audioEndSec || targetEnd)}`);
     });
   }
   if (d.introPaceSelect) {
@@ -1280,6 +1789,40 @@
   d.bgBlurRange.addEventListener('input', applyVisualSettings);
   d.accentSelect.addEventListener('change', applyVisualSettings);
   if (d.syntaxThemeSelect) d.syntaxThemeSelect.addEventListener('change', applyVisualSettings);
+  if (d.aspectRatioSelect) {
+    d.aspectRatioSelect.addEventListener('change', () => {
+      state.aspectRatio = d.aspectRatioSelect.value || '9:16';
+      applyVisualSettings();
+      CLS.updateScrollAndCursorTargets(true);
+      const label = (CLS.ASPECT_RATIOS && CLS.ASPECT_RATIOS[state.aspectRatio] && CLS.ASPECT_RATIOS[state.aspectRatio].label) || state.aspectRatio;
+      CLS.showToast('Formato: ' + label);
+    });
+  }
+  if (d.codeFontSelect) {
+    d.codeFontSelect.addEventListener('change', () => {
+      state.codeFont = d.codeFontSelect.value || 'jetbrains';
+      applyVisualSettings();
+      const label = (CLS.CODE_FONTS && CLS.CODE_FONTS[state.codeFont] && CLS.CODE_FONTS[state.codeFont].label) || state.codeFont;
+      CLS.showToast('Tipografía: ' + label);
+    });
+  }
+  if (d.codeFontSizeRange) {
+    d.codeFontSizeRange.addEventListener('input', () => {
+      state.codeFontSize = Number(d.codeFontSizeRange.value) || 12;
+      applyVisualSettings();
+      CLS.updateScrollAndCursorTargets(false);
+    });
+  }
+  if (d.introHookToggle) {
+    d.introHookToggle.addEventListener('change', () => {
+      state.introHookEnabled = Boolean(d.introHookToggle.checked);
+      if (!state.introHookEnabled && d.introHookOverlay) {
+        d.introHookOverlay.classList.add('hidden');
+      }
+      CLS.savePreferences();
+      CLS.showToast(state.introHookEnabled ? '🎬 Intro de gancho (2s) activada' : 'Intro de gancho desactivada');
+    });
+  }
   if (d.watermarkInput) d.watermarkInput.addEventListener('input', applyVisualSettings);
   if (d.particlesToggle) d.particlesToggle.addEventListener('change', CLS.savePreferences);
   if (d.particleStyleSelect) {
@@ -1417,14 +1960,14 @@
       if (nextEnd > 0 && nextStart >= nextEnd - 1) {
         nextEnd = Math.min(range.durationSec, nextStart + 5);
       }
-      applyAudioRangeChange(nextStart, nextEnd, true);
+      applyAudioRangeChange(nextStart, nextEnd, false);
     });
   }
 
   if (d.audioEndRange) {
     d.audioEndRange.addEventListener('input', () => {
       const nextEnd = Number(d.audioEndRange.value) || 0;
-      applyAudioRangeChange(state.audioStartSec || 0, nextEnd, false);
+      applyAudioRangeChange(state.audioStartSec || 0, nextEnd, true);
     });
   }
 
@@ -1432,7 +1975,7 @@
     d.rangePresetFullBtn.addEventListener('click', () => {
       const range = CLS.getEffectiveAudioRange ? CLS.getEffectiveAudioRange() : { durationSec: 210 };
       const targetEnd = Math.max(1, Number((range.durationSec - 0.5).toFixed(1)));
-      applyAudioRangeChange(0, targetEnd, true);
+      applyAudioRangeChange(0, targetEnd, false);
       CLS.showToast('Rango: Casi completo (' + targetEnd.toFixed(0) + 's)');
     });
   }
@@ -1442,7 +1985,7 @@
       const start = Number(state.audioStartSec) || 0;
       const range = CLS.getEffectiveAudioRange ? CLS.getEffectiveAudioRange() : { durationSec: 210 };
       const targetEnd = Math.min(range.durationSec, Number((start + 30).toFixed(1)));
-      applyAudioRangeChange(start, targetEnd, true);
+      applyAudioRangeChange(start, targetEnd, false);
       CLS.showToast('Rango: 30s (' + start.toFixed(0) + 's - ' + targetEnd.toFixed(0) + 's)');
     });
   }
@@ -1452,7 +1995,7 @@
       const start = Number(state.audioStartSec) || 0;
       const range = CLS.getEffectiveAudioRange ? CLS.getEffectiveAudioRange() : { durationSec: 210 };
       const targetEnd = Math.min(range.durationSec, Number((start + 60).toFixed(1)));
-      applyAudioRangeChange(start, targetEnd, true);
+      applyAudioRangeChange(start, targetEnd, false);
       CLS.showToast('Rango: 60s (' + start.toFixed(0) + 's - ' + targetEnd.toFixed(0) + 's)');
     });
   }
@@ -1477,6 +2020,8 @@
     state.audioStartSec = 0;
     state.audioEndSec = 0;
     state.audioDurationSec = 0;
+    state.audioAnalysis = null;
+    state.detectedGenreHint = '';
     state.audioSyncOffsetSec = 0;
     updateSyncOffsetUI(0);
     state.ytSyncActive = false;
@@ -1486,6 +2031,8 @@
     if (d.audioStartVal) d.audioStartVal.textContent = '0.0 s';
     if (d.audioEndRange) d.audioEndRange.value = '0';
     if (d.audioEndVal) d.audioEndVal.textContent = 'Completo';
+    updateMinuteRangeInputs();
+    updateMusicDetectBadges(null);
     d.audioUpload.value = '';
     if (d.quickAudioUpload) d.quickAudioUpload.value = '';
     d.audioName.textContent = 'Sin audio cargado';
@@ -1494,6 +2041,8 @@
     d.clearAudioBtn.classList.add('hidden');
     d.audioSyncBox.classList.add('hidden');
     d.audioSyncBox.classList.remove('flex');
+    lastWaveformUrl = null;
+    if (CLS.waveform && typeof CLS.waveform.clear === 'function') CLS.waveform.clear();
   });
 
   document.addEventListener('keydown', (e) => {
@@ -1538,5 +2087,9 @@
     loadPreset('billie');
     switchEditorTab('lyrics');
   }
+  updateMinuteRangeInputs();
+  updateMusicDetectBadges();
+  if (CLS.projects && CLS.projects.init) CLS.projects.init();
+  if (CLS.waveform && CLS.waveform.bindCanvas) CLS.waveform.bindCanvas();
   state.rafId = requestAnimationFrame(CLS.animateLoop);
 })();

@@ -38,6 +38,16 @@
     songPaceSelect: document.getElementById('songPaceSelect'),
     introPaceSelect: document.getElementById('introPaceSelect'),
     songPaceBadge: document.getElementById('songPaceBadge'),
+    musicDetectBadge: document.getElementById('musicDetectBadge'),
+    lyricStartMinInput: document.getElementById('lyricStartMinInput'),
+    lyricEndMinInput: document.getElementById('lyricEndMinInput'),
+    applyMinuteRangeBtn: document.getElementById('applyMinuteRangeBtn'),
+    setStartNowBtn: document.getElementById('setStartNowBtn'),
+    jumpToChorusBtn: document.getElementById('jumpToChorusBtn'),
+    dur30Btn: document.getElementById('dur30Btn'),
+    dur45Btn: document.getElementById('dur45Btn'),
+    dur60Btn: document.getElementById('dur60Btn'),
+    durFullBtn: document.getElementById('durFullBtn'),
 
     musicSearchInput: document.getElementById('musicSearchInput'),
     musicSearchBtn: document.getElementById('musicSearchBtn'),
@@ -162,6 +172,28 @@
     aiBgStatusText: document.getElementById('aiBgStatusText'),
     aiPromptChips: document.querySelectorAll('.ai-prompt-chip'),
     editorWindow: document.getElementById('editorWindow'),
+    stageWrapper: document.getElementById('stageWrapper'),
+    aspectRatioSelect: document.getElementById('aspectRatioSelect'),
+    codeFontSelect: document.getElementById('codeFontSelect'),
+    codeFontSizeRange: document.getElementById('codeFontSizeRange'),
+    codeFontSizeVal: document.getElementById('codeFontSizeVal'),
+    introHookToggle: document.getElementById('introHookToggle'),
+    introHookOverlay: document.getElementById('introHookOverlay'),
+    introHookTitle: document.getElementById('introHookTitle'),
+    introHookArtist: document.getElementById('introHookArtist'),
+    introHookLang: document.getElementById('introHookLang'),
+    introHookArt: document.getElementById('introHookArt'),
+    capturePngBtn: document.getElementById('capturePngBtn'),
+    waveformWrap: document.getElementById('waveformWrap'),
+    audioWaveformCanvas: document.getElementById('audioWaveformCanvas'),
+    projectNameInput: document.getElementById('projectNameInput'),
+    saveProjectBtn: document.getElementById('saveProjectBtn'),
+    projectsList: document.getElementById('projectsList'),
+    exportProjectJsonBtn: document.getElementById('exportProjectJsonBtn'),
+    importProjectJsonInput: document.getElementById('importProjectJsonInput'),
+    importLrcInput: document.getElementById('importLrcInput'),
+    exportLrcBtn: document.getElementById('exportLrcBtn'),
+    exportSrtBtn: document.getElementById('exportSrtBtn'),
     playPauseBtn: document.getElementById('playPauseBtn'),
     playPauseLabel: document.getElementById('playPauseLabel'),
     restartBtn: document.getElementById('restartBtn'),
@@ -236,6 +268,13 @@
     cinemaHud: false,
     songPace: 'auto',
     introPace: 'suave',
+    audioAnalysis: null,
+    detectedGenreHint: '',
+    aspectRatio: '9:16',
+    codeFont: 'jetbrains',
+    codeFontSize: 12,
+    introHookEnabled: true,
+    playbackElapsedSec: 0,
     cursorNormX: 0,
     cursorNormY: 0,
     targetScrollTop: 0,
@@ -282,6 +321,12 @@
         audioReactive: d.audioReactiveToggle ? d.audioReactiveToggle.checked : true,
         watermark: d.watermarkInput ? d.watermarkInput.value : '',
         exportQuality: d.exportQualitySelect ? d.exportQualitySelect.value : 'fhd60',
+        aspectRatio: CLS.state.aspectRatio || (d.aspectRatioSelect ? d.aspectRatioSelect.value : '9:16'),
+        codeFont: CLS.state.codeFont || (d.codeFontSelect ? d.codeFontSelect.value : 'jetbrains'),
+        codeFontSize: Number(CLS.state.codeFontSize) || (d.codeFontSizeRange ? Number(d.codeFontSizeRange.value) : 12),
+        introHookEnabled: typeof CLS.state.introHookEnabled === 'boolean'
+          ? CLS.state.introHookEnabled
+          : (d.introHookToggle ? d.introHookToggle.checked : true),
         accent: d.accentSelect.value,
         cursor: d.cursorStyleSelect.value,
         speed: d.speedRange.value,
@@ -337,6 +382,27 @@
       if (typeof p.audioReactive === 'boolean' && d.audioReactiveToggle) d.audioReactiveToggle.checked = p.audioReactive;
       if (p.watermark !== undefined && d.watermarkInput) d.watermarkInput.value = p.watermark;
       if (p.exportQuality && d.exportQualitySelect && CLS.EXPORT_QUALITIES[p.exportQuality]) d.exportQualitySelect.value = p.exportQuality;
+      if (p.aspectRatio && (!CLS.ASPECT_RATIOS || CLS.ASPECT_RATIOS[p.aspectRatio])) {
+        CLS.state.aspectRatio = p.aspectRatio;
+        if (d.aspectRatioSelect) d.aspectRatioSelect.value = p.aspectRatio;
+      }
+      if (p.codeFont && (!CLS.CODE_FONTS || CLS.CODE_FONTS[p.codeFont])) {
+        CLS.state.codeFont = p.codeFont;
+        if (d.codeFontSelect) d.codeFontSelect.value = p.codeFont;
+      }
+      if (p.codeFontSize !== undefined && p.codeFontSize !== null) {
+        const parsedSize = Number(p.codeFontSize);
+        if (isFinite(parsedSize) && parsedSize > 0) {
+          const clampedSize = Math.max(10, Math.min(16, parsedSize));
+          CLS.state.codeFontSize = clampedSize;
+          if (d.codeFontSizeRange) d.codeFontSizeRange.value = String(clampedSize);
+          if (d.codeFontSizeVal) d.codeFontSizeVal.textContent = (Number.isInteger(clampedSize) ? String(clampedSize) : clampedSize.toFixed(1)) + ' px';
+        }
+      }
+      if (typeof p.introHookEnabled === 'boolean') {
+        CLS.state.introHookEnabled = p.introHookEnabled;
+        if (d.introHookToggle) d.introHookToggle.checked = p.introHookEnabled;
+      }
       if (p.accent && CLS.ACCENTS[p.accent]) d.accentSelect.value = p.accent;
       if (p.cursor) d.cursorStyleSelect.value = p.cursor;
       if (p.speed) { d.speedRange.value = p.speed; d.speedVal.textContent = p.speed + ' ms/letra'; }

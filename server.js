@@ -595,6 +595,92 @@ function serveStaticFile(req, res, pathname) {
   });
 }
 
+async function handleLyricsProxy(req, res, requestUrl) {
+  const title = (requestUrl.searchParams.get('title') || '').trim();
+  const artist = (requestUrl.searchParams.get('artist') || '').trim();
+  const duration = Number(requestUrl.searchParams.get('duration')) || 0;
+  if (!title && !artist) {
+    sendJson(res, 400, { ok: false, error: 'Missing title or artist parameter.' });
+    return;
+  }
+
+  const pickBest = (list) => {
+    if (!Array.isArray(list) || list.length === 0) return null;
+    const withLyrics = list.filter(x => x && (x.syncedLyrics || x.plainLyrics));
+    if (withLyrics.length === 0) return null;
+    withLyrics.sort((a, b) => {
+      const sA = (a.syncedLyrics ? 100 : 0) - (duration > 35 && a.duration ? Math.abs(a.duration - duration) : 0);
+      const sB = (b.syncedLyrics ? 100 : 0) - (duration > 35 && b.duration ? Math.abs(b.duration - duration) : 0);
+      return sB - sA;
+    });
+    return withLyrics[0];
+  };
+
+  const candidates = [];
+  if (title && artist) {
+    candidates.push(`https://lrclib.net/api/search?track_name=${encodeURIComponent(title)}&artist_name=${encodeURIComponent(artist)}`);
+    candidates.push(`https://lrclib.net/api/search?q=${encodeURIComponent(`${title} ${artist}`)}`);
+  }
+  if (title) {
+    candidates.push(`https://lrclib.net/api/search?q=${encodeURIComponent(title)}`);
+  }
+
+  let bestPlain = null;
+  for (const url of candidates) {
+    try {
+      const data = await fetchJsonWithTimeout(url, 6000);
+      const best = pickBest(Array.isArray(data) ? data : (data ? [data] : []));
+      if (best && best.syncedLyrics) {
+        sendJson(res, 200, {
+          ok: true,
+          source: 'lrclib-proxy',
+          syncedLyrics: best.syncedLyrics,
+          plainLyrics: best.plainLyrics || '',
+          duration: Number(best.duration) || 0,
+        });
+        return;
+      }
+      if (best && best.plainLyrics && !bestPlain) bestPlain = best;
+    } catch {
+      // Try next candidate
+    }
+  }
+
+  if (bestPlain) {
+    sendJson(res, 200, {
+      ok: true,
+      source: 'lrclib-proxy',
+      syncedLyrics: '',
+      plainLyrics: bestPlain.plainLyrics,
+      duration: Number(bestPlain.duration) || 0,
+    });
+    return;
+  }
+
+  if (artist && title) {
+    try {
+      const ovh = await fetchJsonWithTimeout(
+        `https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`,
+        5500
+      );
+      if (ovh && ovh.lyrics && ovh.lyrics.trim()) {
+        sendJson(res, 200, {
+          ok: true,
+          source: 'lyrics.ovh-proxy',
+          syncedLyrics: '',
+          plainLyrics: ovh.lyrics,
+          duration: 0,
+        });
+        return;
+      }
+    } catch {
+      // Ignore
+    }
+  }
+
+  sendJson(res, 404, { ok: false, error: 'Lyrics not found.' });
+}
+
 const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, setNoCacheHeaders({
@@ -629,6 +715,15 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     await handleYtAudio(req, res, requestUrl);
+    return;
+  }
+
+  if (requestUrl.pathname === '/api/lyrics') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      sendJson(res, 405, { ok: false, error: 'Method Not Allowed' });
+      return;
+    }
+    await handleLyricsProxy(req, res, requestUrl);
     return;
   }
 

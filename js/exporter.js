@@ -57,18 +57,305 @@
     ctx.closePath();
   }
 
+  function getActiveAspectConfig() {
+    const d = CLS.dom || {};
+    const state = CLS.state || {};
+    const requestedKey = state.aspectRatio || (d.aspectRatioSelect && d.aspectRatioSelect.value) || '9:16';
+    const ratios = CLS.ASPECT_RATIOS || {};
+    const key = ratios[requestedKey] ? requestedKey : '9:16';
+    const cfg = ratios[key] || {
+      label: '9:16 TikTok / Reels',
+      baseW: 540,
+      baseH: 960,
+      fhdW: 1080,
+      fhdH: 1920,
+      hdW: 720,
+      hdH: 1280,
+      fastW: 540,
+      fastH: 960
+    };
+    return { key, cfg };
+  }
+
+  function getExportDimensions(aspectKey, qualityKey) {
+    const ratios = CLS.ASPECT_RATIOS || {};
+    const key = ratios[aspectKey] ? aspectKey : '9:16';
+    const cfg = ratios[key] || {
+      baseW: 540,
+      baseH: 960,
+      fhdW: 1080,
+      fhdH: 1920,
+      hdW: 720,
+      hdH: 1280,
+      fastW: 540,
+      fastH: 960
+    };
+    if (qualityKey === 'hd30') return { width: cfg.hdW, height: cfg.hdH, key, cfg };
+    if (qualityKey === 'fast30') return { width: cfg.fastW, height: cfg.fastH, key, cfg };
+    return { width: cfg.fhdW, height: cfg.fhdH, key, cfg };
+  }
+
+  function getActiveCodeFontCanvas() {
+    const d = CLS.dom || {};
+    const state = CLS.state || {};
+    const fontKey = state.codeFont || (d.codeFontSelect && d.codeFontSelect.value) || 'jetbrains';
+    const fonts = CLS.CODE_FONTS || {};
+    const fontCfg = fonts[fontKey] || fonts.jetbrains;
+    return (fontCfg && fontCfg.canvas) || '"JetBrains Mono", monospace';
+  }
+
+  function fitCanvasText(ctx, text, maxWidth) {
+    const str = String(text || '');
+    if (!str || ctx.measureText(str).width <= maxWidth) return str;
+    let out = str;
+    while (out.length > 1 && ctx.measureText(out + '…').width > maxWidth) {
+      out = out.slice(0, -1);
+    }
+    return out + '…';
+  }
+
+  function computeIntroHookFallback() {
+    const d = CLS.dom || {};
+    const state = CLS.state || {};
+    const enabled = state.introHookEnabled !== undefined
+      ? Boolean(state.introHookEnabled)
+      : (d.introHookToggle ? Boolean(d.introHookToggle.checked) : true);
+    if (!enabled || !state.isPlaying) return { active: false, opacity: 0, scale: 1, translateY: 0, elapsedSec: 0 };
+
+    const startSec = Number(state.audioStartSec) || 0;
+    let relSec;
+    if (state.ytSyncActive) {
+      relSec = (Number(state.ytCurrentTimeSec) || 0) - startSec;
+    } else if (state.audioUrl && d.songAudio && !d.songAudio.paused && !d.songAudio.ended) {
+      relSec = (Number(d.songAudio.currentTime) || 0) - startSec;
+    } else {
+      relSec = Number(state.playbackElapsedSec) || 0;
+    }
+    if (relSec < -0.05 || relSec >= 1.9) return { active: false, opacity: 0, scale: 1, translateY: 0, elapsedSec: Math.max(0, relSec) };
+
+    const elapsedSec = Math.max(0, relSec);
+    let opacity = 1;
+    let scale = 1;
+    let translateY = 0;
+    if (elapsedSec < 0.3) {
+      const p = elapsedSec / 0.3;
+      const ease = 1 - Math.pow(1 - p, 3);
+      opacity = ease;
+      scale = 0.9 + 0.1 * ease;
+      translateY = (1 - ease) * 14;
+    } else if (elapsedSec > 1.45) {
+      const p = (elapsedSec - 1.45) / 0.45;
+      const ease = p * p * (3 - 2 * p);
+      opacity = Math.max(0, 1 - ease);
+      scale = 1 + 0.04 * ease;
+      translateY = -10 * ease;
+    }
+    const langKey = (d.langSelect && d.langSelect.value) || 'python';
+    const langMeta = (CLS.LANG_META && CLS.LANG_META[langKey]) || { badge: 'CODE', label: 'Code' };
+    return {
+      active: opacity > 0.004,
+      opacity,
+      scale,
+      translateY,
+      elapsedSec,
+      title: (d.songTitleInput && d.songTitleInput.value.trim()) || (d.footerTrackTitle && d.footerTrackTitle.textContent.trim()) || 'Sin título',
+      artist: (d.artistInput && d.artistInput.value.trim()) || (d.footerTrackArtist && d.footerTrackArtist.textContent.trim()) || 'Code Lyrics Studio',
+      langBadge: langMeta.badge || 'CODE',
+      langName: (langMeta.label || langMeta.badge || 'CODE').split('•')[0].trim()
+    };
+  }
+
+  function drawIntroHookCanvas(ctx, W, H, nowSec, accent, fontFamily) {
+    const state = CLS.state || {};
+    const hook = typeof CLS.getIntroHookState === 'function' ? CLS.getIntroHookState() : computeIntroHookFallback();
+    if (!hook || !hook.active || hook.opacity <= 0.004) return;
+
+    const isLandscape = W > H;
+    const cardW = Math.min(W - 56, isLandscape ? 430 : 374);
+    const cardH = isLandscape ? 232 : 258;
+    const cardX = -cardW / 2;
+    const cardY = -cardH / 2;
+
+    ctx.save();
+
+    // Soft cinema dim scrim behind intro card
+    const scrim = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, Math.max(W, H) * 0.65);
+    scrim.addColorStop(0, 'rgba(4, 5, 10, 0.56)');
+    scrim.addColorStop(1, 'rgba(4, 5, 10, 0.18)');
+    ctx.globalAlpha = hook.opacity;
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.translate(W / 2, H / 2 + (hook.translateY || 0));
+    ctx.scale(hook.scale || 1, hook.scale || 1);
+
+    // Frosted Glass Card Container
+    drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 26);
+    const cardGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
+    cardGrad.addColorStop(0, 'rgba(18, 20, 32, 0.90)');
+    cardGrad.addColorStop(0.55, 'rgba(11, 12, 20, 0.92)');
+    cardGrad.addColorStop(1, 'rgba(8, 9, 15, 0.96)');
+    ctx.fillStyle = cardGrad;
+    ctx.shadowColor = accent.soft;
+    ctx.shadowBlur = 38;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Clipped internal accent aura + progress rail
+    ctx.save();
+    drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 26);
+    ctx.clip();
+
+    const innerGlow = ctx.createRadialGradient(0, cardY + 30, 8, 0, cardY + 50, cardW * 0.6);
+    innerGlow.addColorStop(0, accent.soft);
+    innerGlow.addColorStop(1, 'transparent');
+    ctx.fillStyle = innerGlow;
+    ctx.fillRect(cardX, cardY, cardW, cardH);
+
+    // Bottom timed accent bar
+    const progress = Math.max(0, Math.min(1, (hook.elapsedSec || 0) / 1.9));
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fillRect(cardX, cardY + cardH - 4, cardW, 4);
+    ctx.fillStyle = accent.hex;
+    ctx.shadowColor = accent.glow;
+    ctx.shadowBlur = 10;
+    ctx.fillRect(cardX, cardY + cardH - 4, cardW * progress, 4);
+    ctx.shadowBlur = 0;
+    ctx.restore();
+
+    // Specular card border
+    drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 26);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.20)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Spinning Cover Art / Vinyl Disc
+    const discR = isLandscape ? 34 : 38;
+    const discY = cardY + (isLandscape ? 64 : 74);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, discY, discR, 0, Math.PI * 2);
+    if (state.coverArtImg) {
+      ctx.clip();
+      ctx.translate(0, discY);
+      ctx.rotate(nowSec * 1.8);
+      ctx.drawImage(state.coverArtImg, -discR, -discR, discR * 2, discR * 2);
+    } else {
+      const vGrad = ctx.createRadialGradient(-8, discY - 8, 4, 0, discY, discR);
+      vGrad.addColorStop(0, '#272a3a');
+      vGrad.addColorStop(0.55, '#12141f');
+      vGrad.addColorStop(1, '#07080d');
+      ctx.fillStyle = vGrad;
+      ctx.fill();
+
+      // Vinyl sheen grooves rotating smoothly
+      ctx.translate(0, discY);
+      ctx.rotate(nowSec * 1.8);
+      [0.45, 0.65, 0.82].forEach((rf) => {
+        ctx.beginPath();
+        ctx.arc(0, 0, discR * rf, 0.15, Math.PI * 0.72);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, discR * rf, Math.PI + 0.15, Math.PI * 1.72);
+        ctx.stroke();
+      });
+      ctx.beginPath();
+      ctx.arc(0, 0, discR * 0.32, 0, Math.PI * 2);
+      ctx.fillStyle = accent.soft;
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Glowing outer disc ring & spindle hole
+    ctx.beginPath();
+    ctx.arc(0, discY, discR, 0, Math.PI * 2);
+    ctx.strokeStyle = accent.hex;
+    ctx.lineWidth = 2.4;
+    ctx.shadowColor = accent.glow;
+    ctx.shadowBlur = 16;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.beginPath();
+    ctx.arc(0, discY, 6.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#090a10';
+    ctx.fill();
+    ctx.strokeStyle = accent.hex;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Language Pill Badge
+    const pillY = discY + discR + (isLandscape ? 16 : 20);
+    const pillText = (hook.langName || hook.langBadge || 'CODE').toUpperCase();
+    ctx.font = '700 10.5px ' + fontFamily;
+    const pillTextW = ctx.measureText(pillText).width;
+    const pillW = Math.min(cardW - 48, pillTextW + 34);
+    const pillH = 22;
+    drawRoundedRect(ctx, -pillW / 2, pillY, pillW, pillH, 11);
+    ctx.fillStyle = accent.soft;
+    ctx.fill();
+    ctx.strokeStyle = accent.hex;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(-pillW / 2 + 12, pillY + pillH / 2, 3, 0, Math.PI * 2);
+    ctx.fillStyle = accent.hex;
+    ctx.shadowColor = accent.glow;
+    ctx.shadowBlur = 8;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.textAlign = 'center';
+    ctx.fillText(pillText, 5, pillY + 14.5);
+
+    // Glowing Song Title
+    const titleY = pillY + (isLandscape ? 46 : 52);
+    const maxTitleW = cardW - 44;
+    let titleFontPx = isLandscape ? 20 : 22;
+    ctx.font = '700 ' + titleFontPx + 'px Inter, sans-serif';
+    if (ctx.measureText(hook.title || '').width > maxTitleW) {
+      titleFontPx = 17.5;
+      ctx.font = '700 ' + titleFontPx + 'px Inter, sans-serif';
+    }
+    const fittedTitle = fitCanvasText(ctx, hook.title || 'Sin título', maxTitleW);
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = accent.glow;
+    ctx.shadowBlur = 16;
+    ctx.fillText(fittedTitle, 0, titleY);
+    ctx.shadowBlur = 0;
+
+    // Artist Subtitle
+    const artistY = titleY + (isLandscape ? 24 : 26);
+    ctx.font = '500 13.5px Inter, sans-serif';
+    const fittedArtist = fitCanvasText(ctx, hook.artist || 'Code Lyrics Studio', maxTitleW);
+    ctx.fillStyle = 'rgba(228, 228, 231, 0.86)';
+    ctx.fillText(fittedArtist, 0, artistY);
+
+    ctx.textAlign = 'left';
+    ctx.restore();
+  }
+
   function renderExportCanvasFrame(nowSec) {
     const d = CLS.dom;
     const state = CLS.state;
     const canvasW = d.exportCanvas.width;
     const canvasH = d.exportCanvas.height;
-    const W = 540;
-    const H = 960;
+    const { cfg: ratioCfg } = getActiveAspectConfig();
+    const W = ratioCfg.baseW;
+    const H = ratioCfg.baseH;
+    const isLandscape = W > H;
+    const isSquare = W === H;
     const ctx = d.exportCtx;
     const accent = CLS.ACCENTS[d.accentSelect.value] || CLS.ACCENTS.red;
     const syntaxTheme = (d.syntaxThemeSelect && CLS.SYNTAX_THEMES[d.syntaxThemeSelect.value]) || CLS.TOKEN_COLORS;
     const displayMode = state.displayMode || 'window';
     const isFrameless = displayMode === 'frameless';
+    const fontFamily = getActiveCodeFontCanvas();
 
     ctx.save();
     ctx.clearRect(0, 0, canvasW, canvasH);
@@ -143,7 +430,9 @@
     }
 
     // Vignette overlay
-    const vig = ctx.createRadialGradient(W / 2, H / 2, W * 0.22, W / 2, H / 2, H * 0.64);
+    const minDim = Math.min(W, H);
+    const maxDim = Math.max(W, H);
+    const vig = ctx.createRadialGradient(W / 2, H / 2, minDim * 0.22, W / 2, H / 2, maxDim * 0.64);
     vig.addColorStop(0, 'rgba(0,0,0,0.08)');
     vig.addColorStop(1, 'rgba(0,0,0,0.74)');
     ctx.fillStyle = vig;
@@ -166,13 +455,16 @@
     }
 
     // 2. Apply Camera Transform (Scale + Z-Depth + Pan + 3D Tilt Foreshortening)
+    ctx.save();
     const depthScale = 1 + (state.cam.tz || 0) * 0.0011;
     const radY = (state.cam.rotY * Math.PI) / 180;
     const radX = (state.cam.rotX * Math.PI) / 180;
     const foreshortenX = Math.max(0.84, Math.cos(radY));
     const foreshortenY = Math.max(0.84, Math.cos(radX));
+    const camPanX = isLandscape ? 1.15 : isSquare ? 1.24 : 1.38;
+    const camPanY = isLandscape ? 0.92 : isSquare ? 1.16 : 1.38;
     ctx.translate(W / 2, H / 2);
-    ctx.translate(state.cam.tx * 1.38, state.cam.ty * 1.38);
+    ctx.translate(state.cam.tx * camPanX, state.cam.ty * camPanY);
     ctx.scale(state.cam.scale * depthScale * foreshortenX, state.cam.scale * depthScale * foreshortenY);
     ctx.rotate((state.cam.rotZ * Math.PI) / 180);
     const skewY = state.cam.rotY * 0.0046;
@@ -180,15 +472,26 @@
     ctx.transform(1, skewY, skewX, 1, 0, 0);
     ctx.translate(-W / 2, -H / 2);
 
-    const winX = isFrameless ? 24 : 34;
-    const winY = isFrameless ? 64 : 92;
+    const winX = isLandscape
+      ? (isFrameless ? 64 : 88)
+      : isSquare
+        ? (isFrameless ? 44 : 58)
+        : (isFrameless ? 24 : 34);
+    const winY = isLandscape
+      ? (isFrameless ? 28 : 38)
+      : isSquare
+        ? (isFrameless ? 46 : 64)
+        : (isFrameless ? 64 : 92);
     const winW = W - winX * 2;
     const winH = H - winY * 2;
+    const footerH = (!isFrameless && d.footerToggle.checked)
+      ? (isLandscape ? 84 : isSquare ? 94 : 102)
+      : 0;
 
     // 2.5 Bass-Reactive Ambient Halo behind the Window
     if (!isFrameless) {
       const bass = state.liveAudioBass || 0;
-      const haloGrad = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, W * (0.62 + bass * 0.14));
+      const haloGrad = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, Math.max(winW, winH) * (0.48 + bass * 0.12));
       haloGrad.addColorStop(0, accent.soft);
       haloGrad.addColorStop(1, 'transparent');
       ctx.save();
@@ -227,7 +530,7 @@
         ctx.fillStyle = grad;
         ctx.fillRect(winX + 4, winY + 4, winW - 8, 36);
 
-        ctx.font = '700 13.5px "JetBrains Mono", monospace';
+        ctx.font = '700 13.5px ' + fontFamily;
         ctx.fillStyle = '#ffffff';
         ctx.fillText(fname, winX + 14, winY + 27);
 
@@ -246,7 +549,7 @@
         });
 
         // Inner dark CRT code well
-        const wellH = winH - 46 - (d.footerToggle.checked ? 104 : 6);
+        const wellH = winH - 46 - (d.footerToggle.checked ? (footerH + 2) : 6);
         ctx.fillStyle = '#0c0e14';
         ctx.fillRect(winX + 6, winY + 44, winW - 12, wellH);
         ctx.strokeStyle = '#404040';
@@ -284,7 +587,7 @@
         ctx.shadowBlur = 0;
 
         // Track title inside pill
-        ctx.font = '600 12px "JetBrains Mono", monospace';
+        ctx.font = '600 12px ' + fontFamily;
         ctx.fillStyle = '#f4f4f5';
         const diTitle = (d.footerTrackTitle.textContent || 'LIVE LYRICS').slice(0, 18);
         ctx.fillText(diTitle, pillX + 32, pillY + 21);
@@ -323,7 +626,7 @@
         ctx.strokeStyle = accent.soft;
         ctx.stroke();
 
-        ctx.font = '600 12.5px "JetBrains Mono", monospace';
+        ctx.font = '600 12.5px ' + fontFamily;
         const upperName = fname.toUpperCase();
         const boxW = Math.min(240, ctx.measureText(upperName).width + 28);
         drawRoundedRect(ctx, winX + 16, winY + 11, boxW, 24, 3);
@@ -396,7 +699,7 @@
         });
 
         // Rose filename pill
-        ctx.font = '500 13.5px "JetBrains Mono", monospace';
+        ctx.font = '500 13.5px ' + fontFamily;
         const pillW = Math.min(220, ctx.measureText(fname).width + 36);
         drawRoundedRect(ctx, winX + 78, winY + 11, pillW, 26, 13);
         ctx.fillStyle = 'rgba(255, 77, 136, 0.18)';
@@ -409,14 +712,14 @@
 
         ctx.textAlign = 'right';
         ctx.fillStyle = '#fda4af';
-        ctx.font = '700 11.5px "JetBrains Mono", monospace';
+        ctx.font = '700 11.5px ' + fontFamily;
         ctx.fillText(d.titlebarLang.textContent || 'PY', winX + winW - 18, winY + 29);
         ctx.textAlign = 'left';
 
         // Romantic ribbon strip with live animated ECG heartbeat wave
         ctx.fillStyle = 'rgba(255, 64, 129, 0.10)';
         ctx.fillRect(winX + 1, winY + 49, winW - 2, 24);
-        ctx.font = '500 10.5px "JetBrains Mono", monospace';
+        ctx.font = '500 10.5px ' + fontFamily;
         ctx.fillStyle = 'rgba(253, 164, 175, 0.94)';
         ctx.textAlign = 'center';
         ctx.fillText('✦  ♥  para ti          ' + fname + '  ♥  ✦', winX + winW / 2, winY + 65);
@@ -464,7 +767,7 @@
           ctx.fill();
         });
 
-        ctx.font = '500 14px "JetBrains Mono", monospace';
+        ctx.font = '500 14px ' + fontFamily;
         const pillW = Math.min(230, ctx.measureText(fname).width + 38);
         drawRoundedRect(ctx, winX + 82, winY + 12, pillW, 26, 8);
         ctx.fillStyle = 'rgba(255,255,255,0.07)';
@@ -483,12 +786,15 @@
     }
 
     // 4. Code Clip Region & Center-Locked Multi-Line Wrapped Layout
-    const footerH = (!isFrameless && d.footerToggle.checked) ? 102 : 0;
     const headerH = isFrameless ? 0 : (displayMode === 'love' || displayMode === 'vscode' ? 74 : displayMode === 'dynamic-island' ? 58 : displayMode === 'retro98' ? 46 : 52);
     const codeTop = winY + headerH + 8;
     const codeHeight = winH - headerH - footerH - 16;
-    const rowH = isFrameless ? 31 : 28;
-    const codeFont = (isFrameless ? '500 16.5px' : '500 15.2px') + ' "JetBrains Mono", monospace';
+    const userFontSize = Math.max(9, Math.min(20, Number(state.codeFontSize || (d.codeFontSizeRange && d.codeFontSizeRange.value) || 12)));
+    const fontScale = userFontSize / 12;
+    const codeFontPx = Number(((isFrameless ? 16.5 : 15.2) * fontScale).toFixed(2));
+    const rowH = Math.round((isFrameless ? 31 : 28) * fontScale);
+    const codeFont = '500 ' + codeFontPx + 'px ' + fontFamily;
+    const lineHighlightOffsetY = Math.round(codeFontPx * 1.28);
     const visibleCount = Math.min(state.currentLine + 1, state.lines.length);
     const textStartX = winX + 52;
     const maxTextW = Math.max(180, (winX + winW - 22) - textStartX);
@@ -605,16 +911,16 @@
 
       if (!isFrameless && item.isCurrent) {
         ctx.fillStyle = 'rgba(255,255,255,0.08)';
-        ctx.fillRect(winX, firstRowY - 20, winW, blockH);
+        ctx.fillRect(winX, firstRowY - lineHighlightOffsetY, winW, blockH);
         ctx.fillStyle = accent.hex;
         ctx.shadowColor = accent.glow;
         ctx.shadowBlur = 14;
-        ctx.fillRect(winX, firstRowY - 20, 4, blockH);
+        ctx.fillRect(winX, firstRowY - lineHighlightOffsetY, 4, blockH);
         ctx.shadowBlur = 0;
       }
 
       const numStr = isFrameless ? String(item.idx + 1).padStart(2, '0') : String(item.idx + 1);
-      ctx.font = '500 12px "JetBrains Mono", monospace';
+      ctx.font = '500 ' + Math.max(10, Math.round(12 * fontScale)) + 'px ' + fontFamily;
       ctx.fillStyle = item.isCurrent ? '#e5e7eb' : 'rgba(180,188,200,0.65)';
       ctx.textAlign = 'right';
       ctx.fillText(numStr, winX + 38, firstRowY);
@@ -629,7 +935,7 @@
         const gx = textStartX + g * indentUnit * spaceW + 1;
         const isInnermost = item.isCurrent && g === guideCount - 1;
         ctx.fillStyle = isInnermost ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.095)';
-        ctx.fillRect(gx, firstRowY - 20, 1, blockH);
+        ctx.fillRect(gx, firstRowY - lineHighlightOffsetY, 1, blockH);
       }
 
       for (let r = 0; r < item.rows.length; r++) {
@@ -726,8 +1032,9 @@
               ctx.fillStyle = accent.hex;
               ctx.shadowColor = accent.glow;
               ctx.shadowBlur = 18;
-              const cw = cursorStyle === 'block' ? 11 : 3.2;
-              ctx.fillRect(curX + 2, ry - 15.5, cw, 20);
+              const cw = cursorStyle === 'block' ? Math.max(8, Math.round(11 * fontScale)) : Math.max(2.6, Number((3.2 * fontScale).toFixed(1)));
+              const chH = Math.max(14, Math.round(codeFontPx * 1.32));
+              ctx.fillRect(curX + 2, ry - Math.round(codeFontPx * 1.02), cw, chH);
               ctx.shadowBlur = 0;
             }
           }
@@ -787,13 +1094,13 @@
 
         stickyScopes.forEach((sc, idx) => {
           const sy = codeTop - 8 + sPadY + idx * sRowH + 15;
-          ctx.font = '500 11px "JetBrains Mono", monospace';
+          ctx.font = '500 11px ' + fontFamily;
           ctx.fillStyle = '#6b7280';
           ctx.textAlign = 'right';
           ctx.fillText(String(sc.lineIdx + 1), winX + 38, sy);
           ctx.textAlign = 'left';
 
-          ctx.font = '500 13.5px "JetBrains Mono", monospace';
+          ctx.font = '500 13.5px ' + fontFamily;
           const toks = state.tokenizedLines[sc.lineIdx] || [];
           let sx = textStartX;
           for (let t = 0; t < toks.length; t++) {
@@ -813,6 +1120,11 @@
     // 5. Aesthetic Bottom Music & IDE Footer (Window Mode)
     if (!isFrameless && d.footerToggle.checked) {
       const fy = winY + winH - footerH;
+      const compactFooter = footerH < 96;
+      const vinylR = compactFooter ? 12.5 : 14;
+      const vx = winX + 30;
+      const vy = fy + (compactFooter ? 25 : 30);
+      const maxMetaChars = Math.max(26, Math.floor((winW - 180) / 8));
       ctx.save();
       const isRetro = displayMode === 'retro98';
       ctx.fillStyle = isRetro ? '#c0c0c0' : ((displayMode === 'love' || displayMode === 'vscode') ? 'rgba(24, 8, 19, 0.94)' : 'rgba(8, 9, 14, 0.92)');
@@ -825,15 +1137,13 @@
 
       // Vinyl circle (with spinning album artwork when available)
       ctx.save();
-      const vx = winX + 30;
-      const vy = fy + 30;
       ctx.beginPath();
-      ctx.arc(vx, vy, 14, 0, Math.PI * 2);
+      ctx.arc(vx, vy, vinylR, 0, Math.PI * 2);
       if (state.coverArtImg) {
         ctx.clip();
         ctx.translate(vx, vy);
         ctx.rotate(state.isPlaying ? nowSec * 1.6 : 0);
-        ctx.drawImage(state.coverArtImg, -14, -14, 28, 28);
+        ctx.drawImage(state.coverArtImg, -vinylR, -vinylR, vinylR * 2, vinylR * 2);
       } else {
         ctx.fillStyle = '#141620';
         ctx.fill();
@@ -841,50 +1151,54 @@
       ctx.restore();
 
       ctx.beginPath();
-      ctx.arc(winX + 30, fy + 30, 14, 0, Math.PI * 2);
+      ctx.arc(vx, vy, vinylR, 0, Math.PI * 2);
       ctx.strokeStyle = accent.hex;
       ctx.lineWidth = 2;
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(winX + 30, fy + 30, 3.2, 0, Math.PI * 2);
+      ctx.arc(vx, vy, 3.2, 0, Math.PI * 2);
       ctx.fillStyle = '#0c0d14';
       ctx.fill();
 
       // Track title & artist
       ctx.fillStyle = isRetro ? '#111111' : '#f3f4f6';
       ctx.font = '600 14px Inter, sans-serif';
-      ctx.fillText((d.footerTrackTitle.textContent || '').slice(0, 26), winX + 54, fy + 26);
+      ctx.fillText((d.footerTrackTitle.textContent || '').slice(0, maxMetaChars), winX + 54, fy + (compactFooter ? 22 : 26));
       ctx.fillStyle = isRetro ? '#333333' : '#9ca3af';
       ctx.font = '400 12px Inter, sans-serif';
-      ctx.fillText((d.footerTrackArtist.textContent || '').slice(0, 28), winX + 54, fy + 43);
+      ctx.fillText((d.footerTrackArtist.textContent || '').slice(0, maxMetaChars + 2), winX + 54, fy + (compactFooter ? 37 : 43));
 
       // Equalizer bars (real audio spectrum when available)
       const eqArr = state.liveEqBars || [];
+      const eqBaseY = fy + (compactFooter ? 37 : 42);
+      const eqMaxH = compactFooter ? 18 : 22;
       for (let i = 0; i < 10; i++) {
         const wave = typeof eqArr[i] === 'number'
           ? eqArr[i]
           : (state.isPlaying ? Math.abs(Math.sin(nowSec * (4.2 + (i % 4) * 1.1) + i * 0.85)) : 0.25);
-        const bh = 4 + wave * 22;
+        const bh = 4 + wave * eqMaxH;
         ctx.fillStyle = accent.hex;
-        ctx.fillRect(winX + winW - 76 + i * 6, fy + 42 - bh, 3.5, bh);
+        ctx.fillRect(winX + winW - 76 + i * 6, eqBaseY - bh, 3.5, bh);
       }
 
       // Progress bar
       const pct = state.totalChars > 0 ? Math.min(1, state.typedChars / state.totalChars) : 1;
+      const progY = fy + (compactFooter ? 50 : 60);
       ctx.fillStyle = isRetro ? '#808080' : 'rgba(255,255,255,0.1)';
-      ctx.fillRect(winX + 18, fy + 60, winW - 36, 3.5);
+      ctx.fillRect(winX + 18, progY, winW - 36, 3.5);
       ctx.fillStyle = accent.hex;
-      ctx.fillRect(winX + 18, fy + 60, (winW - 36) * pct, 3.5);
+      ctx.fillRect(winX + 18, progY, (winW - 36) * pct, 3.5);
 
       // Status text
-      ctx.font = '500 11.5px "JetBrains Mono", monospace';
+      const statusY = fy + (compactFooter ? 71 : 84);
+      ctx.font = '500 11.5px ' + fontFamily;
       ctx.fillStyle = isRetro ? '#111111' : '#e5e7eb';
-      ctx.fillText('● ' + (state.isPlaying ? 'RUNNING' : 'READY'), winX + 18, fy + 84);
+      ctx.fillText('● ' + (state.isPlaying ? 'RUNNING' : 'READY'), winX + 18, statusY);
       ctx.fillStyle = isRetro ? '#333333' : '#7e879b';
-      ctx.fillText(d.footerCoords.textContent || 'Ln 1, Col 1', winX + winW * 0.44, fy + 84);
+      ctx.fillText(d.footerCoords.textContent || 'Ln 1, Col 1', winX + winW * 0.44, statusY);
       ctx.textAlign = 'right';
-      ctx.fillText(d.footerLangLabel.textContent || 'Python', winX + winW - 18, fy + 84);
+      ctx.fillText(d.footerLangLabel.textContent || 'Python', winX + winW - 18, statusY);
       ctx.textAlign = 'left';
       ctx.restore();
     }
@@ -940,12 +1254,12 @@
     if (state.cinemaHud && CLS.getActiveKaraokeState) {
       const ks = CLS.getActiveKaraokeState();
       if (ks && ks.full) {
-        const bx = 26;
-        const by = 22;
-        const bw = W - bx * 2;
-        const bh = 68;
+        const bw = isLandscape ? Math.min(W - 140, 620) : isSquare ? (W - 88) : (W - 52);
+        const bx = (W - bw) / 2;
+        const by = isLandscape ? 10 : isSquare ? 12 : 22;
+        const bh = isLandscape ? 54 : isSquare ? 60 : 68;
         ctx.save();
-        drawRoundedRect(ctx, bx, by, bw, bh, 20);
+        drawRoundedRect(ctx, bx, by, bw, bh, isLandscape ? 16 : 20);
         ctx.fillStyle = 'rgba(8, 10, 18, 0.84)';
         ctx.shadowColor = accent.soft;
         ctx.shadowBlur = 24;
@@ -956,26 +1270,27 @@
         ctx.stroke();
 
         // Top pill: dot + LIVE LYRICS
-        ctx.font = '700 10px "JetBrains Mono", monospace';
+        ctx.font = '700 10px ' + fontFamily;
         ctx.fillStyle = 'rgba(228, 228, 231, 0.72)';
         ctx.textAlign = 'center';
-        ctx.fillText('●  LIVE LYRICS', W / 2, by + 20);
+        ctx.fillText('●  LIVE LYRICS', W / 2, by + (bh < 60 ? 16 : 20));
 
         // Centered glowing sung + translucent rest
-        ctx.font = '700 18.5px Inter, sans-serif';
+        ctx.font = '700 ' + (bh < 60 ? 16.5 : 18.5) + 'px Inter, sans-serif';
         ctx.textAlign = 'left';
         const maxBannerW = bw - 32;
-        const fullTxt = ks.full.length > 44 ? ks.full.slice(0, 43) + '…' : ks.full;
+        const maxChars = isLandscape ? 58 : 44;
+        const fullTxt = ks.full.length > maxChars ? ks.full.slice(0, maxChars - 1) + '…' : ks.full;
         const sungLen = Math.min(fullTxt.length, ks.sung.length);
         const sungPart = fullTxt.slice(0, sungLen);
         const restPart = fullTxt.slice(sungLen);
         const totalW = Math.min(maxBannerW, ctx.measureText(fullTxt).width);
         let kx = W / 2 - totalW / 2;
-        const ky = by + 48;
+        const ky = by + (bh < 60 ? 40 : 48);
 
         ctx.save();
         ctx.beginPath();
-        ctx.rect(bx + 14, by + 24, bw - 28, bh - 28);
+        ctx.rect(bx + 14, by + 20, bw - 28, bh - 24);
         ctx.clip();
         if (sungPart) {
           ctx.fillStyle = '#ffffff';
@@ -994,16 +1309,19 @@
       }
     }
 
+    // 5.9 Intro Hook Card Overlay (0..1.9s of playback)
+    drawIntroHookCanvas(ctx, W, H, nowSec, accent, fontFamily);
+
     // 6. Optional Creator Watermark (@handle)
     const wm = d.watermarkInput ? d.watermarkInput.value.trim() : '';
     if (wm) {
       ctx.save();
-      ctx.font = '500 13px "JetBrains Mono", monospace';
+      ctx.font = '500 13px ' + fontFamily;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
       ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
       ctx.shadowBlur = 10;
       ctx.textAlign = 'center';
-      ctx.fillText(wm, W / 2, H - 18);
+      ctx.fillText(wm, W / 2, H - (isLandscape ? 12 : 18));
       ctx.restore();
     }
 
@@ -1069,8 +1387,10 @@
     try {
       const qKey = (d.exportQualitySelect && d.exportQualitySelect.value) || 'fhd60';
       const qCfg = CLS.EXPORT_QUALITIES[qKey] || CLS.EXPORT_QUALITIES.fhd60;
-      d.exportCanvas.width = qCfg.width;
-      d.exportCanvas.height = qCfg.height;
+      const { key: ratioKey } = getActiveAspectConfig();
+      const dims = getExportDimensions(ratioKey, qKey);
+      d.exportCanvas.width = dims.width;
+      d.exportCanvas.height = dims.height;
 
       const canvasStream = d.exportCanvas.captureStream(qCfg.fps);
       const tracks = [...canvasStream.getVideoTracks()];
@@ -1120,7 +1440,9 @@
       };
 
       setExportUI(true);
-      d.exportBadgeText.textContent = state.audioCanMixInExport ? 'Grabando 9:16 + Audio...' : 'Grabando 9:16...';
+      d.exportBadgeText.textContent = state.audioCanMixInExport
+        ? ('Grabando ' + ratioKey + ' + Audio...')
+        : ('Grabando ' + ratioKey + '...');
       d.manualBeatToggle.checked = false;
       if (CLS.updateToggleChips) CLS.updateToggleChips();
       recorder.start(250);
@@ -1132,7 +1454,66 @@
     }
   }
 
+  function captureThumbnailPng() {
+    const d = CLS.dom;
+    const state = CLS.state;
+    if (!d || !d.exportCanvas || !d.exportCtx) {
+      if (CLS.showToast) CLS.showToast('No se encontró el lienzo de exportación.');
+      return null;
+    }
+
+    const { key: ratioKey, cfg: ratioCfg } = getActiveAspectConfig();
+    const targetW = ratioCfg.fhdW || 1080;
+    const targetH = ratioCfg.fhdH || 1920;
+    const prevW = d.exportCanvas.width;
+    const prevH = d.exportCanvas.height;
+    const shouldResize = !state.isExportingVideo;
+
+    try {
+      if (shouldResize) {
+        d.exportCanvas.width = targetW;
+        d.exportCanvas.height = targetH;
+      }
+      const nowSec = (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now()) * 0.001;
+      renderExportCanvasFrame(nowSec);
+      const dataUrl = d.exportCanvas.toDataURL('image/png');
+
+      const rawBase = (d.filenameInput && d.filenameInput.value.trim())
+        || (d.songTitleInput && d.songTitleInput.value.trim())
+        || 'code_lyrics';
+      const base = rawBase.replace(/\.[^.]+$/, '') || 'code_lyrics';
+
+      if (typeof document !== 'undefined' && document.createElement && document.body) {
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = base + '_cover.png';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+
+      const capW = d.exportCanvas.width;
+      const capH = d.exportCanvas.height;
+      if (CLS.showToast) {
+        CLS.showToast('📸 Portada HD ' + ratioKey + ' (' + capW + '×' + capH + ') descargada: ' + base + '_cover.png');
+      }
+      return dataUrl;
+    } catch (err) {
+      if (CLS.showToast) {
+        CLS.showToast('No se pudo capturar el PNG (verifica si el fondo remoto bloquea CORS).');
+      }
+      return null;
+    } finally {
+      if (shouldResize) {
+        d.exportCanvas.width = prevW;
+        d.exportCanvas.height = prevH;
+      }
+    }
+  }
+
+  CLS.getExportDimensions = getExportDimensions;
   CLS.renderExportCanvasFrame = renderExportCanvasFrame;
+  CLS.captureThumbnailPng = captureThumbnailPng;
   CLS.setExportUI = setExportUI;
   CLS.stopAndDownloadVideo = stopAndDownloadVideo;
   CLS.startAutoRecordAndDownload = startAutoRecordAndDownload;

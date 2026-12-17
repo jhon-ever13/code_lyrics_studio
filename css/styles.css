@@ -3,6 +3,8 @@
       --accent-glow: rgba(255, 30, 56, 0.82);
       --accent-soft: rgba(255, 30, 56, 0.18);
       --bg-blur: 2px;
+      --code-font: 'JetBrains Mono', monospace;
+      --code-size: 12.2px;
       --tok-comment: #6a9955;
       --tok-kw: #569cd6;
       --tok-ctrl: #c586c0;
@@ -33,10 +35,10 @@
     }
 
     .font-code {
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-family: var(--code-font, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
     }
 
-    /* 9:16 Video Stage */
+    /* 9:16 Video Stage (+ 1:1 & 16:9 Multi-Format) */
     .stage-wrapper {
       position: relative;
       width: 100%;
@@ -47,6 +49,18 @@
       background: #060609;
       box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.08);
       user-select: none;
+    }
+    .stage-wrapper.aspect-1-1 {
+      aspect-ratio: 1 / 1;
+      max-width: 440px;
+    }
+    .stage-wrapper.aspect-16-9 {
+      aspect-ratio: 16 / 9;
+      max-width: 520px;
+    }
+    .stage-wrapper.aspect-16-9 .editor-window {
+      width: 92%;
+      height: 88%;
     }
 
     /* Recording / Fullscreen Clean Mode */
@@ -74,7 +88,9 @@
       align-items: center !important;
       justify-content: center !important;
     }
-    body.recording-mode .stage-wrapper {
+    body.recording-mode .stage-wrapper,
+    body.recording-mode .stage-wrapper.aspect-1-1,
+    body.recording-mode .stage-wrapper.aspect-16-9 {
       height: 100vh;
       max-height: 100vh;
       width: auto;
@@ -336,7 +352,7 @@
       border-left: none;
       background: transparent !important;
       box-shadow: none !important;
-      font-size: 13px;
+      font-size: calc(var(--code-size, 12.2px) + 0.8px);
       line-height: 1.72;
       padding: 3px 10px 3px 6px;
       text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
@@ -841,7 +857,7 @@
       align-items: flex-start;
       padding: 3px 14px 3px 10px;
       min-height: 24px;
-      font-size: 12.2px;
+      font-size: var(--code-size, 12.2px);
       line-height: 1.62;
       white-space: pre-wrap;
       word-break: break-word;
@@ -1260,6 +1276,105 @@
     @keyframes cinemaRecPulse {
       from { opacity: 0.45; }
       to { opacity: 1; }
+    }
+
+    /* Intro Hook Card Overlay (2s Title Card) */
+    .intro-hook-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 22;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(8, 10, 18, 0.45) 0%, rgba(4, 5, 10, 0.78) 100%);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: opacity 0.25s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .intro-hook-overlay.hidden {
+      display: none !important;
+    }
+    .intro-hook-card {
+      width: 100%;
+      max-width: 280px;
+      padding: 22px 20px 20px 20px;
+      border-radius: 22px;
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(14, 16, 26, 0.82) 44%, rgba(8, 9, 16, 0.94) 100%);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow:
+        0 26px 64px rgba(0, 0, 0, 0.8),
+        0 0 46px var(--accent-soft),
+        inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 9px;
+      transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .intro-hook-art-wrap {
+      padding: 4px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--accent) 0%, rgba(255, 255, 255, 0.28) 50%, var(--accent) 100%);
+      box-shadow: 0 0 28px var(--accent-glow);
+    }
+    .intro-hook-art {
+      position: relative;
+      width: 68px;
+      height: 68px;
+      border-radius: 999px;
+      background: radial-gradient(circle at center, #111 18%, var(--accent) 22%, #181a24 48%, #090a10 100%);
+      background-size: cover;
+      background-position: center;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      animation: spinVinyl 6s linear infinite;
+    }
+    .intro-hook-art::after {
+      content: '';
+      position: absolute;
+      inset: 25px;
+      border-radius: 999px;
+      background: #0c0d14;
+      border: 1.5px solid rgba(255, 255, 255, 0.42);
+    }
+    .intro-hook-lang {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 12px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #ffffff;
+      background: linear-gradient(90deg, var(--accent) 0%, rgba(255, 255, 255, 0.18) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 0 18px var(--accent-soft);
+    }
+    .intro-hook-title {
+      font-family: 'Inter', sans-serif;
+      font-size: 16.5px;
+      font-weight: 700;
+      color: #ffffff;
+      line-height: 1.24;
+      letter-spacing: -0.01em;
+      text-shadow: 0 0 18px var(--accent-glow), 0 2px 10px rgba(0, 0, 0, 0.85);
+      max-width: 100%;
+      word-break: break-word;
+    }
+    .intro-hook-artist {
+      font-size: 12px;
+      font-weight: 500;
+      color: rgba(228, 228, 231, 0.82);
+      letter-spacing: 0.02em;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     @keyframes cursorBlink {

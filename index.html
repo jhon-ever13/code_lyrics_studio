@@ -7,7 +7,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body class="min-h-screen flex flex-col">
@@ -47,6 +47,9 @@
           <span id="autoExportIcon">⏺️</span>
           <span id="autoExportLabel">Grabar y Descargar Video</span>
         </button>
+        <button id="capturePngBtn" type="button" title="Capturar portada HD en PNG" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600/85 hover:bg-indigo-500 text-white border border-indigo-400/35 shadow-md shadow-indigo-950/40 transition flex items-center gap-1.5">
+          <span>📸 PNG</span>
+        </button>
         <button id="recModeBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-md shadow-rose-900/40 transition flex items-center gap-1.5">
           <span>Pantalla Limpia</span>
         </button>
@@ -85,6 +88,18 @@
             <div class="karaoke-line">
               <span id="cinemaTimecode" class="karaoke-sung"></span><span id="karaokeRest" class="karaoke-rest"></span>
             </div>
+          </div>
+        </div>
+
+        <!-- Intro Hook Card Overlay (2s Title Card) -->
+        <div id="introHookOverlay" class="intro-hook-overlay hidden" aria-hidden="true">
+          <div class="intro-hook-card">
+            <div class="intro-hook-art-wrap">
+              <div id="introHookArt" class="intro-hook-art"></div>
+            </div>
+            <span id="introHookLang" class="intro-hook-lang font-code">TS</span>
+            <div id="introHookTitle" class="intro-hook-title">idontwannabeyouanymore</div>
+            <div id="introHookArtist" class="intro-hook-artist">Billie Eilish</div>
           </div>
         </div>
 
@@ -400,6 +415,59 @@ Si nos vemos pa la otra te invito a salir</textarea>
             </div>
           </div>
 
+          <!-- Interactive Audio Waveform Scrubber -->
+          <div id="waveformWrap" class="hidden flex-col bg-[#0a0b10] border border-emerald-500/25 rounded-xl px-3 py-2">
+            <div class="flex items-center justify-between text-[10.5px] text-zinc-400 mb-1.5">
+              <span class="font-semibold text-emerald-300">〰️ Onda de Audio Interactiva</span>
+              <span>Clic o arrastra para mover el cabezal</span>
+            </div>
+            <canvas id="audioWaveformCanvas" width="520" height="68" class="w-full h-[68px] rounded-lg cursor-pointer"></canvas>
+          </div>
+
+          <!-- Minute / Lyric Fragment Selector Card -->
+          <div class="flex flex-col gap-2.5 bg-[#0a0b10] border border-cyan-500/25 rounded-xl px-3 py-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold text-cyan-200">⏱️ Elegir minuto para los lyrics</span>
+              <span id="musicDetectBadge" class="text-[10px] font-code px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/35 text-cyan-200">🎧 Auto</span>
+            </div>
+
+            <div class="flex flex-wrap items-end gap-2">
+              <div class="flex-1 min-w-[96px]">
+                <label for="lyricStartMinInput" class="block text-[10px] text-zinc-400 mb-1">Desde (mm:ss)</label>
+                <input id="lyricStartMinInput" type="text" value="00:00" placeholder="00:00" inputmode="numeric" aria-label="Minuto de inicio (mm:ss)" class="w-full font-code text-xs bg-[#12131b] border border-white/15 rounded-lg px-2.5 py-1.5 text-emerald-300 text-center focus:outline-none focus:border-cyan-400" />
+              </div>
+              <span class="text-xs text-zinc-500 pb-2 select-none">→</span>
+              <div class="flex-1 min-w-[96px]">
+                <label for="lyricEndMinInput" class="block text-[10px] text-zinc-400 mb-1">Hasta (mm:ss)</label>
+                <input id="lyricEndMinInput" type="text" value="00:30" placeholder="01:00" inputmode="numeric" aria-label="Minuto de fin (mm:ss)" class="w-full font-code text-xs bg-[#12131b] border border-white/15 rounded-lg px-2.5 py-1.5 text-rose-300 text-center focus:outline-none focus:border-cyan-400" />
+              </div>
+              <button id="applyMinuteRangeBtn" type="button" class="px-3 py-1.5 rounded-lg bg-cyan-600/25 hover:bg-cyan-600/40 border border-cyan-400/45 text-cyan-100 text-xs font-semibold transition shrink-0">
+                ✅ Aplicar
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="setStartNowBtn" type="button" title="Fijar el inicio en el segundo actual del audio" class="px-2 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-[10.5px] font-medium transition">
+                📍 Desde ahora
+              </button>
+              <button id="jumpToChorusBtn" type="button" title="Detectar y saltar automáticamente al coro / clímax" class="px-2 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-[10.5px] font-semibold transition">
+                🔥 Ir al coro
+              </button>
+              <button id="dur30Btn" type="button" title="Fragmento de 30 segundos desde el inicio" class="px-2 py-1 rounded-md bg-white/5 hover:bg-cyan-500/20 border border-white/10 text-zinc-200 font-code text-[10.5px] font-medium transition">
+                +30s
+              </button>
+              <button id="dur45Btn" type="button" title="Fragmento de 45 segundos desde el inicio" class="px-2 py-1 rounded-md bg-white/5 hover:bg-cyan-500/20 border border-white/10 text-zinc-200 font-code text-[10.5px] font-medium transition">
+                +45s
+              </button>
+              <button id="dur60Btn" type="button" title="Fragmento de 60 segundos desde el inicio" class="px-2 py-1 rounded-md bg-white/5 hover:bg-cyan-500/20 border border-white/10 text-zinc-200 font-code text-[10.5px] font-medium transition">
+                +60s
+              </button>
+              <button id="durFullBtn" type="button" title="Usar la canción completa" class="px-2 py-1 rounded-md bg-white/5 hover:bg-cyan-500/20 border border-white/10 text-zinc-200 text-[10.5px] font-medium transition">
+                Completo
+              </button>
+            </div>
+          </div>
+
           <!-- Global Sync Fine-Tuning Offset Control Bar -->
           <div class="flex flex-col gap-2 bg-[#0a0b10] border border-indigo-500/25 rounded-xl px-3 py-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -430,11 +498,13 @@ Si nos vemos pa la otra te invito a salir</textarea>
                 <span id="songPaceBadge" class="text-[10px] font-code px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">Auto</span>
               </div>
               <select id="songPaceSelect" class="w-full text-[11px] bg-[#12131b] border border-white/15 rounded-lg px-2 py-1.5 text-zinc-200">
-                <option value="auto" selected>🤖 Automático (detecta ritmo)</option>
-                <option value="balada">🌹 Balada / Romántica (Lenta)</option>
-                <option value="pop">🎵 Pop / Rock / Cumbia (Media)</option>
-                <option value="urbano">🔥 Reggaetón / Electrónica (Rítmica)</option>
-                <option value="rap">⚡ Rap / Trap (Rápida)</option>
+                <option value="auto" selected>🤖 Automático (detecta género y BPM)</option>
+                <option value="balada">🌹 Balada / Acústica / Romántica</option>
+                <option value="tropical">🎺 Cumbia / Salsa / Huayno / Bachata</option>
+                <option value="pop">🎵 Pop / Rock / Indie</option>
+                <option value="urbano">🔥 Reggaetón / Urbano / Dembow</option>
+                <option value="electronica">🎧 Electrónica / EDM / House</option>
+                <option value="rap">⚡ Rap / Trap / Hip-Hop</option>
               </select>
             </div>
             <div class="flex flex-col gap-1">
@@ -475,6 +545,41 @@ Si nos vemos pa la otra te invito a salir</textarea>
           </div>
           <textarea id="codeInput" rows="11" spellcheck="false" class="w-full font-code text-xs sm:text-sm bg-[#0a0b10] border border-white/15 rounded-xl p-3 text-zinc-100 leading-relaxed focus:outline-none focus:border-rose-500 resize-y"></textarea>
         </div>
+
+        <!-- Multi-Project Library & Subtitles Import/Export -->
+        <div class="bg-[#0a0b10] border border-white/10 rounded-xl p-3 flex flex-col gap-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-zinc-200">📁 Mis Proyectos &amp; Subtítulos</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <label for="importLrcInput" title="Importar letras sincronizadas (.lrc / .txt)" class="px-2 py-1 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-400/35 text-[10.5px] font-medium text-indigo-200 cursor-pointer transition">
+                📥 .LRC
+              </label>
+              <input id="importLrcInput" type="file" accept=".lrc,.txt" class="hidden" />
+              <button id="exportLrcBtn" type="button" title="Descargar subtítulos .LRC" class="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10.5px] font-medium text-zinc-200 transition">
+                📤 .LRC
+              </button>
+              <button id="exportSrtBtn" type="button" title="Descargar subtítulos .SRT" class="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10.5px] font-medium text-zinc-200 transition">
+                📤 .SRT
+              </button>
+              <button id="exportProjectJsonBtn" type="button" title="Exportar proyecto completo (.json)" class="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10.5px] font-medium text-zinc-200 transition">
+                💾 JSON
+              </button>
+              <label for="importProjectJsonInput" title="Importar proyecto (.json)" class="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10.5px] font-medium text-zinc-200 cursor-pointer transition">
+                📂 JSON
+              </label>
+              <input id="importProjectJsonInput" type="file" accept=".json" class="hidden" />
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <input id="projectNameInput" type="text" placeholder="Nombre del proyecto (ej. Primera Cita — Reel)" class="flex-1 text-xs bg-[#12131b] border border-white/15 rounded-lg px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-rose-500" />
+            <button id="saveProjectBtn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition shrink-0">
+              💾 Guardar
+            </button>
+          </div>
+
+          <div id="projectsList" class="flex flex-col gap-1.5 max-h-40 overflow-y-auto"></div>
+        </div>
       </div>
 
       <!-- STEP 2 PANEL: ONE-CLICK STYLES & LED SETUPS -->
@@ -482,7 +587,7 @@ Si nos vemos pa la otra te invito a salir</textarea>
         <!-- One-Click Viral Themes -->
         <div class="bg-[#12131b] border border-white/10 rounded-2xl p-4 flex flex-col gap-3">
           <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Estilos Virales en 1 Clic</h2>
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <button type="button" data-theme-pack="madrugada" class="theme-pack-btn p-2.5 rounded-xl bg-red-950/45 hover:bg-red-900/55 border border-red-500/45 text-left transition">
               <div class="text-xs font-semibold text-white">🎸 Madrugada</div>
               <div class="text-[10px] text-red-300/80 mt-0.5">Flotante + Eco</div>
@@ -503,6 +608,53 @@ Si nos vemos pa la otra te invito a salir</textarea>
               <div class="text-xs font-semibold text-white">🎬 Minimal</div>
               <div class="text-[10px] text-zinc-400 mt-0.5">Negro limpio</div>
             </button>
+            <button type="button" data-theme-pack="amor-viral" class="theme-pack-btn p-2.5 rounded-xl bg-pink-950/40 hover:bg-pink-900/50 border border-pink-500/40 text-left transition">
+              <div class="text-xs font-semibold text-white">💘 Amor Viral</div>
+              <div class="text-[10px] text-pink-300/80 mt-0.5">Velvet + Corazones</div>
+            </button>
+            <button type="button" data-theme-pack="aurora-lofi" class="theme-pack-btn p-2.5 rounded-xl bg-teal-950/40 hover:bg-teal-900/50 border border-teal-500/40 text-left transition">
+              <div class="text-xs font-semibold text-white">🌌 Aurora Lo-Fi</div>
+              <div class="text-[10px] text-teal-300/80 mt-0.5">Dynamic + Aurora</div>
+            </button>
+            <button type="button" data-theme-pack="retro-98" class="theme-pack-btn p-2.5 rounded-xl bg-fuchsia-950/40 hover:bg-fuchsia-900/50 border border-fuchsia-500/40 text-left transition">
+              <div class="text-xs font-semibold text-white">💾 Retro 98</div>
+              <div class="text-[10px] text-fuchsia-300/80 mt-0.5">Win98 + Synth 3D</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Format, Typography & Intro Hook Card -->
+        <div class="bg-[#12131b] border border-white/10 rounded-2xl p-4 flex flex-col gap-3">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Formato, Tipografía e Intro de Gancho</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="aspectRatioSelect" class="block text-[11px] text-zinc-400 mb-1">Formato de video</label>
+              <select id="aspectRatioSelect" class="w-full text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-2.5 py-2 text-zinc-200 focus:outline-none focus:border-rose-500">
+                <option value="9:16" selected>9:16 TikTok / Reels</option>
+                <option value="1:1">1:1 Instagram Cuadrado</option>
+                <option value="16:9">16:9 YouTube Horizontal</option>
+              </select>
+            </div>
+            <div>
+              <label for="codeFontSelect" class="block text-[11px] text-zinc-400 mb-1">Tipografía del código</label>
+              <select id="codeFontSelect" class="w-full text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-2.5 py-2 text-zinc-200 focus:outline-none focus:border-rose-500">
+                <option value="jetbrains" selected>JetBrains Mono</option>
+                <option value="fira">Fira Code</option>
+                <option value="space">Space Mono</option>
+                <option value="ibm">IBM Plex Mono</option>
+              </select>
+            </div>
+            <div class="flex flex-col justify-between">
+              <div class="flex items-center justify-between text-[11px] mb-1">
+                <label for="codeFontSizeRange" class="text-zinc-400">Tamaño del código</label>
+                <span id="codeFontSizeVal" class="font-code text-rose-400 font-semibold">12 px</span>
+              </div>
+              <input id="codeFontSizeRange" type="range" min="10" max="16" step="0.5" value="12" class="w-full my-auto" />
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-white/10">
+            <label for="introHookToggle" class="text-xs text-zinc-200 cursor-pointer">🎬 Intro de gancho (título 2s)</label>
+            <input id="introHookToggle" type="checkbox" checked class="w-4 h-4 accent-rose-600 cursor-pointer" />
           </div>
         </div>
 
@@ -897,6 +1049,8 @@ Si nos vemos pa la otra te invito a salir</textarea>
   <script src="js/fx.js"></script>
   <script src="js/exporter.js"></script>
   <script src="js/camera.js"></script>
+  <script src="js/projects.js"></script>
+  <script src="js/waveform.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
