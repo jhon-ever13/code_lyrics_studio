@@ -74,9 +74,24 @@
     stepTabLyrics: document.getElementById('stepTabLyrics'),
     stepTabStyle: document.getElementById('stepTabStyle'),
     stepTabCamera: document.getElementById('stepTabCamera'),
+    stepTabFestive: document.getElementById('stepTabFestive'),
     panelStepLyrics: document.getElementById('panelStepLyrics'),
     panelStepStyle: document.getElementById('panelStepStyle'),
     panelStepCamera: document.getElementById('panelStepCamera'),
+    panelStepFestive: document.getElementById('panelStepFestive'),
+    festiveStageTop: document.getElementById('festiveStageTop'),
+    festiveCanvas: document.getElementById('festiveCanvas'),
+    festiveSceneSelect: document.getElementById('festiveSceneSelect'),
+    festiveHeaderInput: document.getElementById('festiveHeaderInput'),
+    festiveGreetingInput: document.getElementById('festiveGreetingInput'),
+    festiveSplitRange: document.getElementById('festiveSplitRange'),
+    festiveSplitVal: document.getElementById('festiveSplitVal'),
+    festiveBuildSecRange: document.getElementById('festiveBuildSecRange'),
+    festiveBuildSecVal: document.getElementById('festiveBuildSecVal'),
+    festiveSnowRange: document.getElementById('festiveSnowRange'),
+    festiveSnowVal: document.getElementById('festiveSnowVal'),
+    festiveCompactFooterToggle: document.getElementById('festiveCompactFooterToggle'),
+    festiveReplayAnimBtn: document.getElementById('festiveReplayAnimBtn'),
     goRecQuickBtn: document.getElementById('goRecQuickBtn'),
 
     modeWindowBtn: document.getElementById('modeWindowBtn'),
@@ -275,6 +290,14 @@
     codeFontSize: 12,
     introHookEnabled: true,
     playbackElapsedSec: 0,
+    festiveScene: 'off',
+    festiveHeaderText: 'Feliz Navidad ✨',
+    festiveGreetingText: '2027',
+    festiveSplitPct: 58,
+    festiveBuildSec: 7,
+    festiveSnowIntensity: 70,
+    festiveCompactFooter: true,
+    festiveAnimStartSec: 0,
     cursorNormX: 0,
     cursorNormY: 0,
     targetScrollTop: 0,
@@ -338,7 +361,14 @@
         echo: d.echoToggle.checked,
         bassPulse: Boolean(CLS.state.bassPulse),
         decoderMode: Boolean(CLS.state.decoderMode),
-        cinemaHud: Boolean(CLS.state.cinemaHud)
+        cinemaHud: Boolean(CLS.state.cinemaHud),
+        festiveScene: CLS.state.festiveScene || 'off',
+        festiveHeaderText: CLS.state.festiveHeaderText !== undefined ? CLS.state.festiveHeaderText : 'Feliz Navidad ✨',
+        festiveGreetingText: CLS.state.festiveGreetingText || '2027',
+        festiveSplitPct: Number(CLS.state.festiveSplitPct) || 58,
+        festiveBuildSec: Number(CLS.state.festiveBuildSec) || 7,
+        festiveSnowIntensity: CLS.state.festiveSnowIntensity !== undefined ? Number(CLS.state.festiveSnowIntensity) : 70,
+        festiveCompactFooter: typeof CLS.state.festiveCompactFooter === 'boolean' ? CLS.state.festiveCompactFooter : true
       };
       localStorage.setItem(CLS.STORAGE_KEY, JSON.stringify(payload));
     } catch (e) {
@@ -402,6 +432,34 @@
       if (typeof p.introHookEnabled === 'boolean') {
         CLS.state.introHookEnabled = p.introHookEnabled;
         if (d.introHookToggle) d.introHookToggle.checked = p.introHookEnabled;
+      }
+      if (p.festiveScene) {
+        CLS.state.festiveScene = p.festiveScene;
+        if (d.festiveSceneSelect) d.festiveSceneSelect.value = p.festiveScene;
+      }
+      if (p.festiveHeaderText !== undefined) {
+        CLS.state.festiveHeaderText = String(p.festiveHeaderText);
+        if (d.festiveHeaderInput) d.festiveHeaderInput.value = CLS.state.festiveHeaderText;
+      }
+      if (p.festiveGreetingText !== undefined) {
+        CLS.state.festiveGreetingText = String(p.festiveGreetingText);
+        if (d.festiveGreetingInput) d.festiveGreetingInput.value = CLS.state.festiveGreetingText;
+      }
+      if (typeof p.festiveSplitPct === 'number' && isFinite(p.festiveSplitPct)) {
+        CLS.state.festiveSplitPct = Math.max(48, Math.min(68, Math.round(p.festiveSplitPct)));
+        if (d.festiveSplitRange) d.festiveSplitRange.value = String(CLS.state.festiveSplitPct);
+      }
+      if (typeof p.festiveBuildSec === 'number' && isFinite(p.festiveBuildSec)) {
+        CLS.state.festiveBuildSec = Math.max(3, Math.min(14, Math.round(p.festiveBuildSec)));
+        if (d.festiveBuildSecRange) d.festiveBuildSecRange.value = String(CLS.state.festiveBuildSec);
+      }
+      if (typeof p.festiveSnowIntensity === 'number' && isFinite(p.festiveSnowIntensity)) {
+        CLS.state.festiveSnowIntensity = Math.max(0, Math.min(100, Math.round(p.festiveSnowIntensity)));
+        if (d.festiveSnowRange) d.festiveSnowRange.value = String(CLS.state.festiveSnowIntensity);
+      }
+      if (typeof p.festiveCompactFooter === 'boolean') {
+        CLS.state.festiveCompactFooter = p.festiveCompactFooter;
+        if (d.festiveCompactFooterToggle) d.festiveCompactFooterToggle.checked = p.festiveCompactFooter;
       }
       if (p.accent && CLS.ACCENTS[p.accent]) d.accentSelect.value = p.accent;
       if (p.cursor) d.cursorStyleSelect.value = p.cursor;

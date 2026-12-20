@@ -354,13 +354,77 @@
     const accent = CLS.ACCENTS[d.accentSelect.value] || CLS.ACCENTS.red;
     const syntaxTheme = (d.syntaxThemeSelect && CLS.SYNTAX_THEMES[d.syntaxThemeSelect.value]) || CLS.TOKEN_COLORS;
     const displayMode = state.displayMode || 'window';
-    const isFrameless = displayMode === 'frameless';
+    const isFestiveFullscreen = Boolean(
+      state.festiveScene === 'lyric-tree' && CLS.festive && CLS.festive.drawFestiveScene
+    );
+    const isFestiveSplit = Boolean(
+      !isFestiveFullscreen && state.festiveScene && state.festiveScene !== 'off' && CLS.festive && CLS.festive.drawFestiveScene
+    );
+    const isFrameless = !isFestiveSplit && !isFestiveFullscreen && displayMode === 'frameless';
     const fontFamily = getActiveCodeFontCanvas();
 
     ctx.save();
     ctx.clearRect(0, 0, canvasW, canvasH);
     ctx.scale(canvasW / W, canvasH / H);
 
+    // Fullscreen Floating 3D Lyric Pine Tree mode (single floating code line at bottom + rising 3D letters)
+    if (isFestiveFullscreen) {
+      const festElapsed = Math.max(0, nowSec - (state.festiveAnimStartSec || 0));
+      CLS.festive.drawFestiveScene(ctx, W, H, nowSec, festElapsed, 'lyric-tree', {
+        buildSec: state.festiveBuildSec || 7,
+        snowIntensity: (state.festiveSnowIntensity !== undefined ? state.festiveSnowIntensity : 75) / 100,
+        headerText: state.festiveHeaderText || '',
+        greetingText: state.festiveGreetingText || '2026',
+        bass: state.liveAudioBass || 0
+      });
+
+      // Intro Hook Card Overlay (0..1.9s of playback)
+      drawIntroHookCanvas(ctx, W, H, nowSec, accent, fontFamily);
+
+      // Optional Creator Watermark (@handle)
+      const wm = d.watermarkInput ? d.watermarkInput.value.trim() : '';
+      if (wm) {
+        ctx.save();
+        ctx.font = '500 13px ' + fontFamily;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+        ctx.shadowBlur = 10;
+        ctx.textAlign = 'center';
+        ctx.fillText(wm, W / 2, H - (isLandscape ? 10 : 14));
+        ctx.restore();
+      }
+
+      // Subtle Cinematic Film Grain Pass
+      const grain = getGrainPattern(ctx);
+      if (grain) {
+        ctx.save();
+        ctx.globalAlpha = 0.032;
+        ctx.fillStyle = grain;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+
+      ctx.restore();
+      return;
+    }
+
+    const splitPct = Math.max(48, Math.min(68, Number(state.festiveSplitPct) || 58));
+    const festiveSplitH = isFestiveSplit ? Math.round(H * (splitPct / 100)) : 0;
+
+    if (isFestiveSplit) {
+      // 1-F. Top 3D Festive Animation (Christmas / New Year)
+      const festElapsed = Math.max(0, nowSec - (state.festiveAnimStartSec || 0));
+      CLS.festive.drawFestiveScene(ctx, W, festiveSplitH, nowSec, festElapsed, state.festiveScene, {
+        buildSec: state.festiveBuildSec || 7,
+        snowIntensity: (state.festiveSnowIntensity !== undefined ? state.festiveSnowIntensity : 70) / 100,
+        headerText: state.festiveHeaderText || '',
+        greetingText: state.festiveGreetingText || '2027',
+        bass: state.liveAudioBass || 0
+      });
+      // Solid crisp dark IDE backdrop underneath
+      ctx.fillStyle = '#14161f';
+      ctx.fillRect(0, festiveSplitH, W, H - festiveSplitH);
+    } else {
     // 1. Background (Image / Video / Gradient) with optional local loop motion
     const blurPx = Math.max(0, Math.min(10, Number(d.bgBlurRange.value) || 0));
     const motionMode = (d.bgMotionSelect && d.bgMotionSelect.value) || 'static';
@@ -453,43 +517,51 @@
       const pStyle = (d.particleStyleSelect && d.particleStyleSelect.value) || 'bokeh';
       CLS.drawParticlesOnContext(ctx, W, H, accent.hex, state.liveAudioBass || 0, nowSec, pStyle);
     }
+    } // end !isFestiveSplit background block
 
-    // 2. Apply Camera Transform (Scale + Z-Depth + Pan + 3D Tilt Foreshortening)
+    // 2. Apply Camera Transform (Scale + Z-Depth + Pan + 3D Tilt Foreshortening; flat & crisp in Festive Split Mode)
     ctx.save();
-    const depthScale = 1 + (state.cam.tz || 0) * 0.0011;
-    const radY = (state.cam.rotY * Math.PI) / 180;
-    const radX = (state.cam.rotX * Math.PI) / 180;
-    const foreshortenX = Math.max(0.84, Math.cos(radY));
-    const foreshortenY = Math.max(0.84, Math.cos(radX));
-    const camPanX = isLandscape ? 1.15 : isSquare ? 1.24 : 1.38;
-    const camPanY = isLandscape ? 0.92 : isSquare ? 1.16 : 1.38;
-    ctx.translate(W / 2, H / 2);
-    ctx.translate(state.cam.tx * camPanX, state.cam.ty * camPanY);
-    ctx.scale(state.cam.scale * depthScale * foreshortenX, state.cam.scale * depthScale * foreshortenY);
-    ctx.rotate((state.cam.rotZ * Math.PI) / 180);
-    const skewY = state.cam.rotY * 0.0046;
-    const skewX = -state.cam.rotX * 0.0028;
-    ctx.transform(1, skewY, skewX, 1, 0, 0);
-    ctx.translate(-W / 2, -H / 2);
+    if (!isFestiveSplit) {
+      const depthScale = 1 + (state.cam.tz || 0) * 0.0011;
+      const radY = (state.cam.rotY * Math.PI) / 180;
+      const radX = (state.cam.rotX * Math.PI) / 180;
+      const foreshortenX = Math.max(0.84, Math.cos(radY));
+      const foreshortenY = Math.max(0.84, Math.cos(radX));
+      const camPanX = isLandscape ? 1.15 : isSquare ? 1.24 : 1.38;
+      const camPanY = isLandscape ? 0.92 : isSquare ? 1.16 : 1.38;
+      ctx.translate(W / 2, H / 2);
+      ctx.translate(state.cam.tx * camPanX, state.cam.ty * camPanY);
+      ctx.scale(state.cam.scale * depthScale * foreshortenX, state.cam.scale * depthScale * foreshortenY);
+      ctx.rotate((state.cam.rotZ * Math.PI) / 180);
+      const skewY = state.cam.rotY * 0.0046;
+      const skewX = -state.cam.rotX * 0.0028;
+      ctx.transform(1, skewY, skewX, 1, 0, 0);
+      ctx.translate(-W / 2, -H / 2);
+    }
 
-    const winX = isLandscape
-      ? (isFrameless ? 64 : 88)
-      : isSquare
-        ? (isFrameless ? 44 : 58)
-        : (isFrameless ? 24 : 34);
-    const winY = isLandscape
-      ? (isFrameless ? 28 : 38)
-      : isSquare
-        ? (isFrameless ? 46 : 64)
-        : (isFrameless ? 64 : 92);
-    const winW = W - winX * 2;
-    const winH = H - winY * 2;
-    const footerH = (!isFrameless && d.footerToggle.checked)
+    const winX = isFestiveSplit
+      ? 0
+      : (isLandscape
+        ? (isFrameless ? 64 : 88)
+        : isSquare
+          ? (isFrameless ? 44 : 58)
+          : (isFrameless ? 24 : 34));
+    const winY = isFestiveSplit
+      ? festiveSplitH
+      : (isLandscape
+        ? (isFrameless ? 28 : 38)
+        : isSquare
+          ? (isFrameless ? 46 : 64)
+          : (isFrameless ? 64 : 92));
+    const winW = isFestiveSplit ? W : (W - winX * 2);
+    const winH = isFestiveSplit ? (H - festiveSplitH) : (H - winY * 2);
+    const hideFestiveFooter = isFestiveSplit && (state.festiveCompactFooter !== false);
+    const footerH = (!isFrameless && !hideFestiveFooter && d.footerToggle.checked)
       ? (isLandscape ? 84 : isSquare ? 94 : 102)
       : 0;
 
     // 2.5 Bass-Reactive Ambient Halo behind the Window
-    if (!isFrameless) {
+    if (!isFrameless && !isFestiveSplit) {
       const bass = state.liveAudioBass || 0;
       const haloGrad = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, Math.max(winW, winH) * (0.48 + bass * 0.12));
       haloGrad.addColorStop(0, accent.soft);
@@ -501,8 +573,34 @@
       ctx.restore();
     }
 
-    // 3. Window Frame (varies by displayMode)
-    if (!isFrameless) {
+    // 3. Window Frame (varies by displayMode; clean docked dark IDE panel in Festive Split Mode)
+    if (isFestiveSplit) {
+      ctx.save();
+      ctx.fillStyle = '#14161f';
+      ctx.fillRect(winX, winY, winW, winH);
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(winX, winY);
+      ctx.lineTo(winX + winW, winY);
+      ctx.stroke();
+
+      // macOS traffic lights + subtle filename
+      ['#ff5f56', '#ffbd2e', '#27c93f'].forEach((c, i) => {
+        ctx.beginPath();
+        ctx.arc(winX + 22 + i * 16, winY + 21, 5.2, 0, Math.PI * 2);
+        ctx.fillStyle = c;
+        ctx.fill();
+      });
+      ctx.font = '500 12px ' + fontFamily;
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.72)';
+      ctx.fillText(d.tabFilename.textContent || 'navidad.js', winX + 76, winY + 25);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.65)';
+      ctx.fillText(d.titlebarLang.textContent || 'JS', winX + winW - 16, winY + 25);
+      ctx.textAlign = 'left';
+      ctx.restore();
+    } else if (!isFrameless) {
       ctx.save();
       const fname = d.tabFilename.textContent || 'cancion.py';
 
@@ -786,7 +884,9 @@
     }
 
     // 4. Code Clip Region & Center-Locked Multi-Line Wrapped Layout
-    const headerH = isFrameless ? 0 : (displayMode === 'love' || displayMode === 'vscode' ? 74 : displayMode === 'dynamic-island' ? 58 : displayMode === 'retro98' ? 46 : 52);
+    const headerH = isFestiveSplit
+      ? 40
+      : (isFrameless ? 0 : (displayMode === 'love' || displayMode === 'vscode' ? 74 : displayMode === 'dynamic-island' ? 58 : displayMode === 'retro98' ? 46 : 52));
     const codeTop = winY + headerH + 8;
     const codeHeight = winH - headerH - footerH - 16;
     const userFontSize = Math.max(9, Math.min(20, Number(state.codeFontSize || (d.codeFontSizeRange && d.codeFontSizeRange.value) || 12)));
@@ -1118,7 +1218,7 @@
     ctx.restore();
 
     // 5. Aesthetic Bottom Music & IDE Footer (Window Mode)
-    if (!isFrameless && d.footerToggle.checked) {
+    if (!isFrameless && footerH > 0 && d.footerToggle.checked) {
       const fy = winY + winH - footerH;
       const compactFooter = footerH < 96;
       const vinylR = compactFooter ? 12.5 : 14;
@@ -1204,7 +1304,7 @@
     }
 
     // 5.5 Studio Specular Glass Sheen over Window
-    if (!isFrameless && displayMode !== 'retro98') {
+    if (!isFrameless && !isFestiveSplit && displayMode !== 'retro98') {
       const gx = winX + winW * Math.max(0.15, Math.min(0.85, 0.5 - state.cam.rotY * 0.02));
       const gy = winY + winH * Math.max(0.12, Math.min(0.85, 0.35 + state.cam.rotX * 0.022));
       const sheen = ctx.createRadialGradient(gx, gy, 10, gx, gy, winW * 0.65);
@@ -1220,7 +1320,7 @@
     }
 
     // 5.6 Holographic RGB Prisma Border Mode
-    if (!isFrameless && state.decoderMode) {
+    if (!isFrameless && !isFestiveSplit && state.decoderMode) {
       const hue = (nowSec * 72) % 360;
       const pGrad = ctx.createLinearGradient(winX, winY, winX + winW, winY + winH);
       pGrad.addColorStop(0, 'hsl(' + hue.toFixed(0) + ', 95%, 62%)');
@@ -1237,7 +1337,7 @@
     }
 
     // 5.7 Beat-Reactive Bass Drop Neon Border Burst
-    if (!isFrameless && state.bassPulse && state.isPlaying && (state.liveAudioBass || 0) > 0.36) {
+    if (!isFrameless && !isFestiveSplit && state.bassPulse && state.isPlaying && (state.liveAudioBass || 0) > 0.36) {
       ctx.save();
       drawRoundedRect(ctx, winX, winY, winW, winH, displayMode === 'dynamic-island' ? 32 : displayMode === 'retro98' ? 2 : 20);
       ctx.strokeStyle = accent.hex;

@@ -58,6 +58,86 @@
       aspect-ratio: 16 / 9;
       max-width: 520px;
     }
+
+    /* --- FESTIVE SPLIT-SCREEN MODE (TOP 3D ANIMATION + BOTTOM CODE LYRICS) --- */
+    .festive-stage-top {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--festive-split, 58%);
+      z-index: 6;
+      overflow: hidden;
+      background: #06181f;
+    }
+    .festive-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .stage-wrapper.festive-split-mode .bg-layer,
+    .stage-wrapper.festive-split-mode .vignette-overlay,
+    .stage-wrapper.festive-split-mode .fx-canvas {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .stage-wrapper.festive-split-mode .camera-rig {
+      position: absolute;
+      top: var(--festive-split, 58%);
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: auto;
+      padding: 0;
+      perspective: none;
+      z-index: 8;
+      background: #14161f;
+    }
+    .stage-wrapper.festive-split-mode .editor-window {
+      width: 100% !important;
+      height: 100% !important;
+      border-radius: 0 !important;
+      border: none !important;
+      border-top: 1px solid rgba(255, 255, 255, 0.14) !important;
+      background: #14161f !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      box-shadow: 0 -10px 26px rgba(0, 0, 0, 0.45) !important;
+      transform: none !important;
+    }
+    .stage-wrapper.festive-split-mode .editor-window::after,
+    .stage-wrapper.festive-split-mode .hud-corner,
+    .stage-wrapper.festive-split-mode .dynamic-island-pill,
+    .stage-wrapper.festive-split-mode .love-ribbon {
+      display: none !important;
+    }
+    .stage-wrapper.festive-split-mode .window-titlebar {
+      display: flex !important;
+      background: #14161f !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+      padding: 7px 12px !important;
+    }
+    .stage-wrapper.festive-split-mode .code-body {
+      padding: 6px 0 12px 0;
+      -webkit-mask-image: none !important;
+      mask-image: none !important;
+    }
+    .stage-wrapper.festive-split-mode .code-line {
+      padding: 2px 12px 2px 8px;
+      min-height: 20px;
+      line-height: 1.5;
+    }
+    .stage-wrapper.festive-split-mode.festive-compact-footer .window-footer {
+      display: none !important;
+    }
+    /* Fullscreen floating mode for Lyric Pine Tree 3D (floating single code line + rising 3D letters) */
+    .stage-wrapper.festive-fullscreen-mode .festive-stage-top {
+      height: 100% !important;
+      flex: 1 1 100%;
+    }
+    .stage-wrapper.festive-fullscreen-mode .camera-rig {
+      display: none !important;
+    }
     .stage-wrapper.aspect-16-9 .editor-window {
       width: 92%;
       height: 88%;

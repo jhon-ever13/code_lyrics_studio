@@ -108,6 +108,11 @@
           <span id="countdownNum" class="countdown-num font-code">3</span>
         </div>
 
+        <!-- Festive Split-Screen Top 3D Animation Stage (Christmas & New Year) -->
+        <div id="festiveStageTop" class="festive-stage-top hidden">
+          <canvas id="festiveCanvas" width="390" height="402" class="festive-canvas" aria-hidden="true"></canvas>
+        </div>
+
         <!-- 3D Perspective Camera Rig -->
         <div class="camera-rig">
           <div id="editorWindow" class="editor-window">
@@ -284,16 +289,19 @@
     <!-- Right: Clean 3-Step Tabbed Controls Panel -->
     <section class="controls-panel lg:col-span-7 flex flex-col gap-4">
 
-      <!-- 3-Step Navigation Tabs -->
-      <div class="bg-[#12131b] border border-white/10 rounded-2xl p-1.5 grid grid-cols-3 gap-1.5">
-        <button id="stepTabLyrics" type="button" class="py-2.5 px-3 rounded-xl text-xs font-semibold transition bg-rose-600 text-white shadow-sm">
+      <!-- 4-Step Navigation Tabs -->
+      <div class="bg-[#12131b] border border-white/10 rounded-2xl p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+        <button id="stepTabLyrics" type="button" class="py-2.5 px-2.5 rounded-xl text-xs font-semibold transition bg-rose-600 text-white shadow-sm">
           1. Letra y Código
         </button>
-        <button id="stepTabStyle" type="button" class="py-2.5 px-3 rounded-xl text-xs font-medium transition text-zinc-400 hover:text-white hover:bg-white/5">
-          2. Estilo y Fondos LED
+        <button id="stepTabStyle" type="button" class="py-2.5 px-2.5 rounded-xl text-xs font-medium transition text-zinc-400 hover:text-white hover:bg-white/5">
+          2. Estilo y Fondos
         </button>
-        <button id="stepTabCamera" type="button" class="py-2.5 px-3 rounded-xl text-xs font-medium transition text-zinc-400 hover:text-white hover:bg-white/5">
-          3. Música, YouTube y 3D
+        <button id="stepTabCamera" type="button" class="py-2.5 px-2.5 rounded-xl text-xs font-medium transition text-zinc-400 hover:text-white hover:bg-white/5">
+          3. Música y 3D
+        </button>
+        <button id="stepTabFestive" type="button" class="py-2.5 px-2.5 rounded-xl text-xs font-medium transition text-amber-200/90 hover:text-white hover:bg-emerald-600/20 border border-emerald-500/25">
+          4. 🎄 Navidad / Año Nuevo
         </button>
       </div>
 
@@ -1027,6 +1035,113 @@ Si nos vemos pa la otra te invito a salir</textarea>
         </div>
       </div>
 
+      <!-- STEP 4 PANEL: SPECIAL FESTIVE SPLIT-SCREEN ANIMATIONS (CHRISTMAS & NEW YEAR + CODE LYRICS BELOW) -->
+      <div id="panelStepFestive" class="hidden flex-col gap-4">
+        <!-- Hero Banner & 1-Click Viral Festive Templates -->
+        <div class="bg-gradient-to-br from-emerald-950/50 via-[#12131b] to-amber-950/40 border border-emerald-500/35 rounded-2xl p-4 flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-200">🎄 Especial Navidad y Año Nuevo — Animación Arriba + Lyrics Abajo</h2>
+              <p class="text-[11px] text-zinc-400 mt-0.5">Estilo viral pantalla dividida: animación 3D festiva arriba y tu código con la letra sincronizada debajo.</p>
+            </div>
+            <button id="festiveReplayAnimBtn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-[11px] font-semibold transition">
+              ↺ Reanimar escena
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <button type="button" data-festive-template="lyric-tree-viral" class="festive-tpl-btn p-2.5 rounded-xl bg-gradient-to-br from-emerald-800/65 via-amber-900/45 to-rose-950/75 border border-amber-300/55 hover:border-amber-200 text-left transition shadow-lg shadow-emerald-950/50">
+              <div class="text-xs font-bold text-amber-100">✨ Pino Letras 3D</div>
+              <div class="text-[10px] text-emerald-100/90 mt-0.5">Letras suben al pino</div>
+            </button>
+            <button type="button" data-festive-template="xmas-classic" class="festive-tpl-btn p-2.5 rounded-xl bg-gradient-to-br from-emerald-900/50 to-teal-950/80 border border-emerald-400/35 hover:border-emerald-300 text-left transition">
+              <div class="text-xs font-semibold text-white">🎄 Navidad 3D</div>
+              <div class="text-[10px] text-emerald-200/80 mt-0.5">Árbol espiral + nieve</div>
+            </button>
+            <button type="button" data-festive-template="newyear-2027" class="festive-tpl-btn p-2.5 rounded-xl bg-gradient-to-br from-amber-900/50 to-indigo-950/80 border border-amber-400/35 hover:border-amber-300 text-left transition">
+              <div class="text-xs font-semibold text-white">🎆 Año Nuevo</div>
+              <div class="text-[10px] text-amber-200/80 mt-0.5">Fuegos 3D + 2027</div>
+            </button>
+            <button type="button" data-festive-template="xmas-newyear" class="festive-tpl-btn p-2.5 rounded-xl bg-gradient-to-br from-rose-900/45 to-emerald-950/80 border border-rose-400/35 hover:border-rose-300 text-left transition">
+              <div class="text-xs font-semibold text-white">🥂 Mix Deluxe</div>
+              <div class="text-[10px] text-rose-200/80 mt-0.5">Árbol + Fuegos</div>
+            </button>
+            <button type="button" data-festive-template="viral-js-tree" class="festive-tpl-btn p-2.5 rounded-xl bg-gradient-to-br from-cyan-900/45 to-zinc-900/90 border border-cyan-400/35 hover:border-cyan-300 text-left transition">
+              <div class="text-xs font-semibold text-white">💻 Viral Dev</div>
+              <div class="text-[10px] text-cyan-200/80 mt-0.5">Estilo TikTok Code</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Scene Selector & Customization Card -->
+        <div class="bg-[#12131b] border border-white/10 rounded-2xl p-4 flex flex-col gap-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Escena 3D Superior</span>
+            <select id="festiveSceneSelect" aria-label="Escena festiva 3D" class="text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-2.5 py-1.5 text-zinc-200">
+              <option value="off" selected>🚫 Desactivado (Modo normal)</option>
+              <option value="lyric-tree">✨ Pino de Letras 3D (Lyrics suben al pino)</option>
+              <option value="christmas-tree">🎄 Árbol de Navidad 3D (Espiral + Luces)</option>
+              <option value="new-year">🎆 Año Nuevo 3D (Fuegos Artificiales)</option>
+              <option value="xmas-newyear-mix">🥂 Navidad + Año Nuevo (Árbol + Fuegos)</option>
+              <option value="snow-globe">❄️ Bola de Nieve Navideña 3D</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
+            <button type="button" data-festive-scene="off" class="festive-scene-btn py-2 px-2 rounded-lg text-[11px] font-semibold bg-rose-600/25 border border-rose-500/45 text-rose-200 transition">🚫 Normal</button>
+            <button type="button" data-festive-scene="lyric-tree" class="festive-scene-btn py-2 px-2 rounded-lg text-[11px] font-medium bg-white/5 border border-amber-400/35 text-amber-100 hover:bg-emerald-600/25 transition">✨ Pino Letras</button>
+            <button type="button" data-festive-scene="christmas-tree" class="festive-scene-btn py-2 px-2 rounded-lg text-[11px] font-medium bg-white/5 border border-white/10 text-zinc-300 hover:bg-emerald-600/20 transition">🎄 Árbol 3D</button>
+            <button type="button" data-festive-scene="new-year" class="festive-scene-btn py-2 px-2 rounded-lg text-[11px] font-medium bg-white/5 border border-white/10 text-zinc-300 hover:bg-amber-600/20 transition">🎆 Fuegos</button>
+            <button type="button" data-festive-scene="xmas-newyear-mix" class="festive-scene-btn py-2 px-2 rounded-lg text-[11px] font-medium bg-white/5 border border-white/10 text-zinc-300 hover:bg-rose-600/20 transition">🥂 Mix 3D</button>
+            <button type="button" data-festive-scene="snow-globe" class="festive-scene-btn py-2 px-2 rounded-lg text-[11px] font-medium bg-white/5 border border-white/10 text-zinc-300 hover:bg-cyan-600/20 transition">❄️ Bola 3D</button>
+          </div>
+
+          <!-- Header & Greeting Texts -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-white/10">
+            <div>
+              <label for="festiveHeaderInput" class="block text-[11px] text-zinc-400 mb-1">Título superior (opcional, ej. Feliz Navidad ✨)</label>
+              <input id="festiveHeaderInput" type="text" value="Feliz Navidad ✨" placeholder="Ej. Feliz Navidad ✨ o JavaScript Animation" class="w-full text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-2.5 py-2 text-zinc-100 focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div>
+              <label for="festiveGreetingInput" class="block text-[11px] text-zinc-400 mb-1">Año / Dedicatoria central (Año Nuevo / Bola)</label>
+              <input id="festiveGreetingInput" type="text" value="2027" placeholder="Ej. 2027 o Para Ti" class="w-full font-code text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-2.5 py-2 text-amber-200 focus:outline-none focus:border-amber-400" />
+            </div>
+          </div>
+
+          <!-- Split Ratio, Tree Build Speed & Snow Sliders -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 border-t border-white/10">
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-zinc-300">Altura animación</span>
+                <span id="festiveSplitVal" class="font-code text-emerald-300">58%</span>
+              </div>
+              <input id="festiveSplitRange" type="range" min="48" max="68" step="1" value="58" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-zinc-300">Armado del árbol</span>
+                <span id="festiveBuildSecVal" class="font-code text-amber-300">7 s</span>
+              </div>
+              <input id="festiveBuildSecRange" type="range" min="3" max="14" step="1" value="7" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-zinc-300">Nieve / Destellos</span>
+                <span id="festiveSnowVal" class="font-code text-cyan-300">70%</span>
+              </div>
+              <input id="festiveSnowRange" type="range" min="0" max="100" step="5" value="70" class="w-full" />
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-2 border-t border-white/10">
+            <label for="festiveCompactFooterToggle" class="text-xs text-zinc-300 cursor-pointer">
+              💻 Modo código limpio debajo (oculta barra musical para mostrar más líneas de lyrics)
+            </label>
+            <input id="festiveCompactFooterToggle" type="checkbox" checked class="w-4 h-4 accent-emerald-500 cursor-pointer" />
+          </div>
+        </div>
+      </div>
+
       <!-- Persistent Compact Next-Step Helper Bar -->
       <div class="bg-[#12131b]/70 border border-white/10 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
         <span>💾 Guardado automático activo • Listo para exportar en 9:16.</span>
@@ -1047,6 +1162,7 @@ Si nos vemos pa la otra te invito a salir</textarea>
   <script src="js/api.js"></script>
   <script src="js/ai-bg.js"></script>
   <script src="js/fx.js"></script>
+  <script src="js/festive.js"></script>
   <script src="js/exporter.js"></script>
   <script src="js/camera.js"></script>
   <script src="js/projects.js"></script>

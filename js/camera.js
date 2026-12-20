@@ -611,6 +611,9 @@
     if (state.isPlaying) {
       if (atOrigin && (!wasPlayingLastFrame || lastElapsedTypedChars > 0)) {
         state.playbackElapsedSec = 0;
+        if (state.festiveScene && state.festiveScene !== 'off') {
+          state.festiveAnimStartSec = t;
+        }
       }
       state.playbackElapsedSec = (Number(state.playbackElapsedSec) || 0) + dt;
     } else if (atOrigin || state.isFinished) {
@@ -618,6 +621,12 @@
     }
     wasPlayingLastFrame = Boolean(state.isPlaying);
     lastElapsedTypedChars = state.typedChars || 0;
+
+    // Render top 3D Festive Split-Screen animation (Christmas / New Year) at 60 FPS
+    if (state.festiveScene && state.festiveScene !== 'off' && CLS.festive && CLS.festive.renderLiveFestiveCanvas) {
+      if (!state.festiveAnimStartSec) state.festiveAnimStartSec = t;
+      CLS.festive.renderLiveFestiveCanvas(t);
+    }
 
     // Animate the Intro Hook Card overlay (0..1.9s)
     updateIntroHookOverlay(getIntroHookState());

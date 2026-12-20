@@ -37,12 +37,17 @@
   }
 
   function switchStepTab(step) {
-    const activeBtn = 'py-2.5 px-3 rounded-xl text-xs font-semibold transition bg-rose-600 text-white shadow-sm';
-    const idleBtn = 'py-2.5 px-3 rounded-xl text-xs font-medium transition text-zinc-400 hover:text-white hover:bg-white/5';
+    const activeBtn = 'py-2.5 px-2.5 rounded-xl text-xs font-semibold transition bg-rose-600 text-white shadow-sm';
+    const idleBtn = 'py-2.5 px-2.5 rounded-xl text-xs font-medium transition text-zinc-400 hover:text-white hover:bg-white/5';
+    const festiveIdleBtn = 'py-2.5 px-2.5 rounded-xl text-xs font-medium transition text-amber-200/90 hover:text-white hover:bg-emerald-600/20 border border-emerald-500/25';
+    const festiveActiveBtn = 'py-2.5 px-2.5 rounded-xl text-xs font-semibold transition bg-emerald-600 text-white shadow-sm';
 
     d.stepTabLyrics.className = step === 'lyrics' ? activeBtn : idleBtn;
     d.stepTabStyle.className = step === 'style' ? activeBtn : idleBtn;
     d.stepTabCamera.className = step === 'camera' ? activeBtn : idleBtn;
+    if (d.stepTabFestive) {
+      d.stepTabFestive.className = step === 'festive' ? festiveActiveBtn : festiveIdleBtn;
+    }
 
     d.panelStepLyrics.classList.toggle('hidden', step !== 'lyrics');
     d.panelStepLyrics.classList.toggle('flex', step === 'lyrics');
@@ -52,6 +57,134 @@
 
     d.panelStepCamera.classList.toggle('hidden', step !== 'camera');
     d.panelStepCamera.classList.toggle('grid', step === 'camera');
+
+    if (d.panelStepFestive) {
+      d.panelStepFestive.classList.toggle('hidden', step !== 'festive');
+      d.panelStepFestive.classList.toggle('flex', step === 'festive');
+    }
+  }
+
+  function applyFestiveSettings(resetClock) {
+    const scene = state.festiveScene || 'off';
+    const isActive = scene !== 'off';
+    const splitPct = Math.max(48, Math.min(68, Number(state.festiveSplitPct) || 58));
+    const buildSec = Math.max(3, Math.min(14, Number(state.festiveBuildSec) || 7));
+    const snowPct = Math.max(0, Math.min(100, state.festiveSnowIntensity !== undefined ? Number(state.festiveSnowIntensity) : 70));
+    const compactFooter = state.festiveCompactFooter !== false;
+
+    if (d.festiveSceneSelect) d.festiveSceneSelect.value = scene;
+    if (d.festiveHeaderInput && d.festiveHeaderInput.value !== (state.festiveHeaderText || '')) {
+      d.festiveHeaderInput.value = state.festiveHeaderText || '';
+    }
+    if (d.festiveGreetingInput && d.festiveGreetingInput.value !== (state.festiveGreetingText || '2027')) {
+      d.festiveGreetingInput.value = state.festiveGreetingText || '2027';
+    }
+    if (d.festiveSplitRange) d.festiveSplitRange.value = String(splitPct);
+    if (d.festiveSplitVal) d.festiveSplitVal.textContent = splitPct + '%';
+    if (d.festiveBuildSecRange) d.festiveBuildSecRange.value = String(buildSec);
+    if (d.festiveBuildSecVal) d.festiveBuildSecVal.textContent = buildSec + ' s';
+    if (d.festiveSnowRange) d.festiveSnowRange.value = String(snowPct);
+    if (d.festiveSnowVal) d.festiveSnowVal.textContent = snowPct + '%';
+    if (d.festiveCompactFooterToggle) d.festiveCompactFooterToggle.checked = compactFooter;
+
+    const isFullscreenFestive = scene === 'lyric-tree';
+    if (d.stageWrapper) {
+      d.stageWrapper.style.setProperty('--festive-split', (isFullscreenFestive ? 100 : splitPct) + '%');
+      d.stageWrapper.classList.toggle('festive-split-mode', isActive);
+      d.stageWrapper.classList.toggle('festive-fullscreen-mode', isFullscreenFestive);
+      d.stageWrapper.classList.toggle('festive-compact-footer', isActive && compactFooter);
+    }
+    if (d.festiveStageTop) {
+      d.festiveStageTop.classList.toggle('hidden', !isActive);
+    }
+    if (d.festiveCanvas) {
+      const ratioKey = state.aspectRatio || '9:16';
+      const baseW = ratioKey === '16:9' ? 520 : ratioKey === '1:1' ? 440 : 390;
+      const baseH = ratioKey === '16:9' ? 293 : ratioKey === '1:1' ? 440 : 693;
+      const targetH = isFullscreenFestive ? baseH : Math.max(120, Math.round(baseH * (splitPct / 100)));
+      if (d.festiveCanvas.width !== baseW || d.festiveCanvas.height !== targetH) {
+        d.festiveCanvas.width = baseW;
+        d.festiveCanvas.height = targetH;
+      }
+    }
+
+    const activeSceneCls = 'festive-scene-btn py-2 px-2 rounded-lg text-[11px] font-semibold bg-emerald-600/30 border border-emerald-400/55 text-emerald-100 transition';
+    const offActiveCls = 'festive-scene-btn py-2 px-2 rounded-lg text-[11px] font-semibold bg-rose-600/25 border border-rose-500/45 text-rose-200 transition';
+    const idleSceneCls = 'festive-scene-btn py-2 px-2 rounded-lg text-[11px] font-medium bg-white/5 border border-white/10 text-zinc-300 hover:bg-white/10 transition';
+    document.querySelectorAll('.festive-scene-btn').forEach((btn) => {
+      const val = btn.getAttribute('data-festive-scene');
+      btn.className = val === scene ? (scene === 'off' ? offActiveCls : activeSceneCls) : idleSceneCls;
+    });
+
+    if (resetClock && CLS.festive && CLS.festive.resetAnimationClock) {
+      CLS.festive.resetAnimationClock();
+    }
+    if (CLS.renderCodeFrame) CLS.renderCodeFrame(true);
+    CLS.savePreferences();
+  }
+
+  function applyFestiveTemplate(tpl) {
+    if (tpl === 'lyric-tree-viral') {
+      state.festiveScene = 'lyric-tree';
+      state.festiveHeaderText = 'Feliz Navidad ✨';
+      state.festiveGreetingText = '2026';
+      state.festiveSplitPct = 58;
+      state.festiveBuildSec = 7;
+      state.festiveSnowIntensity = 75;
+      state.festiveCompactFooter = true;
+      if (d.syntaxThemeSelect) d.syntaxThemeSelect.value = 'vscode';
+      d.accentSelect.value = 'red';
+    } else if (tpl === 'xmas-classic') {
+      state.festiveScene = 'christmas-tree';
+      state.festiveHeaderText = 'Feliz Navidad ✨';
+      state.festiveGreetingText = '2026';
+      state.festiveSplitPct = 58;
+      state.festiveBuildSec = 7;
+      state.festiveSnowIntensity = 75;
+      state.festiveCompactFooter = true;
+      if (d.syntaxThemeSelect) d.syntaxThemeSelect.value = 'vscode';
+      d.accentSelect.value = 'red';
+    } else if (tpl === 'newyear-2027') {
+      state.festiveScene = 'new-year';
+      state.festiveHeaderText = 'Feliz Año Nuevo 🎆';
+      state.festiveGreetingText = '2027';
+      state.festiveSplitPct = 58;
+      state.festiveBuildSec = 5;
+      state.festiveSnowIntensity = 60;
+      state.festiveCompactFooter = true;
+      if (d.syntaxThemeSelect) d.syntaxThemeSelect.value = 'onedark';
+      d.accentSelect.value = 'cyan';
+    } else if (tpl === 'xmas-newyear') {
+      state.festiveScene = 'xmas-newyear-mix';
+      state.festiveHeaderText = 'Navidad y Año Nuevo ✨';
+      state.festiveGreetingText = '2027';
+      state.festiveSplitPct = 60;
+      state.festiveBuildSec = 7;
+      state.festiveSnowIntensity = 80;
+      state.festiveCompactFooter = true;
+      if (d.syntaxThemeSelect) d.syntaxThemeSelect.value = 'catppuccin';
+      d.accentSelect.value = 'red';
+    } else if (tpl === 'viral-js-tree') {
+      state.festiveScene = 'christmas-tree';
+      const langMeta = (CLS.LANG_META && CLS.LANG_META[d.langSelect.value]) || { label: 'JavaScript' };
+      const langTitle = (langMeta.label || 'JavaScript').split(' ')[0];
+      state.festiveHeaderText = langTitle + ' Animation';
+      state.festiveGreetingText = '2027';
+      state.festiveSplitPct = 60;
+      state.festiveBuildSec = 7;
+      state.festiveSnowIntensity = 70;
+      state.festiveCompactFooter = true;
+      if (d.syntaxThemeSelect) d.syntaxThemeSelect.value = 'vscode';
+      d.accentSelect.value = 'red';
+    }
+    applyVisualSettings();
+    applyFestiveSettings(true);
+    startPlayback(true);
+    CLS.showToast(
+      tpl === 'lyric-tree-viral'
+        ? '✨ Pino de Letras 3D activado (las letras de tu línea de código suben a formar el pino)'
+        : '🎄 Plantilla festiva activada (animación arriba + lyrics abajo)'
+    );
   }
 
   function playKeyClick() {
@@ -498,6 +631,9 @@
       state.typedChars = 0;
       state.tapCursorIdx = 0;
       state.playbackElapsedSec = 0;
+      if (CLS.festive && CLS.festive.resetAnimationClock) {
+        CLS.festive.resetAnimationClock();
+      }
       if (state.audioUrl) {
         try {
           d.songAudio.currentTime = state.audioStartSec || 0;
@@ -1323,6 +1459,7 @@
   CLS.updateToggleChips = updateToggleChips;
   CLS.setDisplayMode = setDisplayMode;
   CLS.applyVisualSettings = applyVisualSettings;
+  CLS.applyFestiveSettings = applyFestiveSettings;
   CLS.applyBackground = applyBackground;
   CLS.runLyricsConversion = runLyricsConversion;
   CLS.renderVerseSyncEditor = renderVerseSyncEditor;
@@ -1397,6 +1534,80 @@
   d.stepTabLyrics.addEventListener('click', () => switchStepTab('lyrics'));
   d.stepTabStyle.addEventListener('click', () => switchStepTab('style'));
   d.stepTabCamera.addEventListener('click', () => switchStepTab('camera'));
+  if (d.stepTabFestive) {
+    d.stepTabFestive.addEventListener('click', () => switchStepTab('festive'));
+  }
+
+  // Step 4 Festive Split-Screen Controls (Christmas & New Year + Lyrics Below)
+  if (d.festiveSceneSelect) {
+    d.festiveSceneSelect.addEventListener('change', () => {
+      state.festiveScene = d.festiveSceneSelect.value || 'off';
+      applyFestiveSettings(true);
+      if (state.festiveScene === 'lyric-tree') startPlayback(true);
+      const label = (CLS.festive && CLS.festive.SCENES && CLS.festive.SCENES[state.festiveScene]) || state.festiveScene;
+      CLS.showToast('Escena festiva: ' + label);
+    });
+  }
+  document.querySelectorAll('.festive-scene-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.festiveScene = btn.getAttribute('data-festive-scene') || 'off';
+      applyFestiveSettings(true);
+      if (state.festiveScene === 'lyric-tree') startPlayback(true);
+      const label = (CLS.festive && CLS.festive.SCENES && CLS.festive.SCENES[state.festiveScene]) || state.festiveScene;
+      CLS.showToast('Escena festiva: ' + label);
+    });
+  });
+  document.querySelectorAll('.festive-tpl-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyFestiveTemplate(btn.getAttribute('data-festive-template'));
+    });
+  });
+  if (d.festiveHeaderInput) {
+    d.festiveHeaderInput.addEventListener('input', () => {
+      state.festiveHeaderText = d.festiveHeaderInput.value;
+      CLS.savePreferences();
+    });
+  }
+  if (d.festiveGreetingInput) {
+    d.festiveGreetingInput.addEventListener('input', () => {
+      state.festiveGreetingText = d.festiveGreetingInput.value;
+      CLS.savePreferences();
+    });
+  }
+  if (d.festiveSplitRange) {
+    d.festiveSplitRange.addEventListener('input', () => {
+      state.festiveSplitPct = Number(d.festiveSplitRange.value) || 58;
+      applyFestiveSettings(false);
+    });
+  }
+  if (d.festiveBuildSecRange) {
+    d.festiveBuildSecRange.addEventListener('input', () => {
+      state.festiveBuildSec = Number(d.festiveBuildSecRange.value) || 7;
+      applyFestiveSettings(true);
+    });
+  }
+  if (d.festiveSnowRange) {
+    d.festiveSnowRange.addEventListener('input', () => {
+      state.festiveSnowIntensity = Number(d.festiveSnowRange.value) || 0;
+      applyFestiveSettings(false);
+    });
+  }
+  if (d.festiveCompactFooterToggle) {
+    d.festiveCompactFooterToggle.addEventListener('change', () => {
+      state.festiveCompactFooter = d.festiveCompactFooterToggle.checked;
+      applyFestiveSettings(false);
+    });
+  }
+  if (d.festiveReplayAnimBtn) {
+    d.festiveReplayAnimBtn.addEventListener('click', () => {
+      if (state.festiveScene === 'off') {
+        state.festiveScene = 'christmas-tree';
+      }
+      applyFestiveSettings(true);
+      startPlayback(true);
+      CLS.showToast('↺ Escena festiva y código reiniciados');
+    });
+  }
 
   d.tabLyricsBtn.addEventListener('click', () => switchEditorTab('lyrics'));
   d.tabSyncEditorBtn.addEventListener('click', () => switchEditorTab('sync'));
@@ -1793,6 +2004,7 @@
     d.aspectRatioSelect.addEventListener('change', () => {
       state.aspectRatio = d.aspectRatioSelect.value || '9:16';
       applyVisualSettings();
+      applyFestiveSettings(false);
       CLS.updateScrollAndCursorTargets(true);
       const label = (CLS.ASPECT_RATIOS && CLS.ASPECT_RATIOS[state.aspectRatio] && CLS.ASPECT_RATIOS[state.aspectRatio].label) || state.aspectRatio;
       CLS.showToast('Formato: ' + label);
@@ -2089,6 +2301,7 @@
   }
   updateMinuteRangeInputs();
   updateMusicDetectBadges();
+  applyFestiveSettings(true);
   if (CLS.projects && CLS.projects.init) CLS.projects.init();
   if (CLS.waveform && CLS.waveform.bindCanvas) CLS.waveform.bindCanvas();
   state.rafId = requestAnimationFrame(CLS.animateLoop);
