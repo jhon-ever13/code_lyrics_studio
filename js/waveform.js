@@ -209,6 +209,7 @@
       peakStartSec: peakStart,
       peakEndSec: peakEnd,
       introEndSec: 0,
+      outroStartSec: Number(Math.max(0, dur - 2.0).toFixed(2)),
       durationSec: Number(dur.toFixed(2)),
       isEstimated: true
     };
@@ -563,6 +564,22 @@
       }
     }
 
+    // Detect vocal/active outro cutoff so plain lyrics finish cleanly before trailing fadeout silence
+    let outroStartSec = Math.max(0, durationSec - 2.0);
+    if (lastActiveFrame > 0) {
+      const lastActiveSec = lastActiveFrame / frameRate;
+      const tailFloor = activeMedianRms * 0.25;
+      let sustEndFrame = lastActiveFrame;
+      for (let f = lastActiveFrame; f >= Math.floor(numFrames * 0.55); f--) {
+        if (smoothRms[f] >= tailFloor) {
+          sustEndFrame = f;
+          break;
+        }
+      }
+      const sustEndSec = sustEndFrame / frameRate;
+      outroStartSec = Math.min(durationSec - 0.8, Math.max(durationSec * 0.6, Math.min(lastActiveSec, sustEndSec + 0.8)));
+    }
+
     return {
       bpm: bpm,
       energy: energy,
@@ -571,6 +588,7 @@
       peakStartSec: Number(peakStartSec.toFixed(2)),
       peakEndSec: Number(peakEndSec.toFixed(2)),
       introEndSec: Number(introEndSec.toFixed(2)),
+      outroStartSec: Number(Math.max(0, outroStartSec).toFixed(2)),
       durationSec: Number(durationSec.toFixed(2)),
       isEstimated: false
     };

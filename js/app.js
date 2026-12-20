@@ -1130,6 +1130,8 @@
     if (parsedFile.fullArtist && d.artistInput) d.artistInput.value = parsedFile.fullArtist;
 
     await CLS.loadAudioUrlForPlaybackAndExport(blobUrl, '🎵 ' + file.name, true);
+    if (CLS.setAudioLoadProgress) CLS.setAudioLoadProgress(100, '✅ MP3 completo cargado (' + (file.size ? (file.size / (1024 * 1024)).toFixed(1) + ' MB' : 'local') + ') • Buscando letra...', true);
+    if (CLS.setYtStatus) CLS.setYtStatus('MP3 completo ✓', 'ok');
     decodeWaveformForCurrentAudio();
 
     d.songAudio.addEventListener('loadedmetadata', function onMeta() {
@@ -1199,6 +1201,8 @@
           runLyricsConversion(d.langSelect.value, true);
           renderVerseSyncEditor();
           updateMusicDetectBadges();
+          if (CLS.setLyricsSourceBadge) CLS.setLyricsSourceBadge('✅ Letra LRC sincronizada', 'ok');
+          if (CLS.setAudioLoadProgress) CLS.setAudioLoadProgress(100, '✅ MP3 completo + Letra sincronizada (LRC) listos', true);
           CLS.showToast('⚡ MP3 + Letra sincronizada (LRC) + Código generados automáticamente');
         } else if (lyricsResult && lyricsResult.plainLyrics) {
           state.rawSyncedVerses = [];
@@ -1210,12 +1214,17 @@
             .slice(0, 48);
           const joined = cleanLines.join('\n');
           d.rawLyricsInput.value = joined;
-          state.syncedVerses = CLS.buildEvenTimelineFromRawText(joined, Math.max(8, (state.audioEndSec || dur) - state.audioStartSec), state.audioStartSec);
+          const builder = CLS.buildSmartTimelineFromPlainText || CLS.buildEvenTimelineFromRawText;
+          state.syncedVerses = builder(joined, Math.max(8, (state.audioEndSec || dur) - state.audioStartSec), state.audioStartSec, state.audioAnalysis);
           runLyricsConversion(d.langSelect.value, true);
           renderVerseSyncEditor();
           updateMusicDetectBadges();
+          if (CLS.setLyricsSourceBadge) CLS.setLyricsSourceBadge('📝 Letra auto-adaptada', 'info');
+          if (CLS.setAudioLoadProgress) CLS.setAudioLoadProgress(100, '✅ MP3 completo + Letra adaptada listos', true);
           CLS.showToast('⚡ MP3 + Letra + Código generados automáticamente');
         } else {
+          if (CLS.setLyricsSourceBadge) CLS.setLyricsSourceBadge('⚠️ Sin letra en catálogo', 'warn');
+          if (CLS.setAudioLoadProgress) CLS.setAudioLoadProgress(100, '✅ MP3 completo listo (pega la letra o usa 🔍 Buscar letra)', true);
           CLS.showToast('🎵 MP3 listo (si el archivo no tiene nombre de canción, busca la letra con 🔍)');
         }
       } catch (e) {
@@ -1266,20 +1275,29 @@
     const range = typeof CLS.getEffectiveAudioRange === 'function'
       ? CLS.getEffectiveAudioRange()
       : {
+          durationSec: Number(state.audioDurationSec) || 30,
           startSec: Number(state.audioStartSec) || 0,
           endSec: Number(state.audioEndSec) || Number(state.audioDurationSec) || 30
         };
+    const fullDur = Math.max(2, Number(range.durationSec) || Number(state.audioDurationSec) || 30);
     const startSec = Math.max(0, Number(state.audioStartSec) || 0);
     const rawEnd = Number(state.audioEndSec) || 0;
     const endSec = rawEnd > startSec
       ? rawEnd
-      : (Number(range.endSec) > startSec ? Number(range.endSec) : startSec + 30);
+      : (Number(range.endSec) > startSec ? Number(range.endSec) : fullDur);
 
     if (d.lyricStartMinInput) {
       d.lyricStartMinInput.value = formatMinuteDisplay(startSec);
     }
     if (d.lyricEndMinInput) {
       d.lyricEndMinInput.value = formatMinuteDisplay(endSec);
+    }
+    if (d.rangeSummaryBadge) {
+      const spanSec = Math.max(1, endSec - startSec);
+      const isAlmostFull = startSec <= 0.6 && endSec >= fullDur - 1.2;
+      d.rangeSummaryBadge.textContent = isAlmostFull
+        ? `Tramo: ${formatMinuteDisplay(startSec)} → ${formatMinuteDisplay(endSec)} (Completa • ${formatMinuteDisplay(fullDur)})`
+        : `Tramo: ${formatMinuteDisplay(startSec)} → ${formatMinuteDisplay(endSec)} (${formatMinuteDisplay(spanSec)} de ${formatMinuteDisplay(fullDur)})`;
     }
   }
 
@@ -1343,7 +1361,39 @@
           state.audioEndSec = Number((aDur - 0.5).toFixed(1));
         }
       }
+      // Update full music status line with exact analyzed duration & BPM
+      if (CLS.updateAudioFullStatus && CLS.formatDurationShort && state.audioUrl) {
+        const durLabel = CLS.formatDurationShort(aDur);
+        const bpmLabel = (analysis.bpm && analysis.bpm > 0) ? (' • ' + Math.round(analysis.bpm) + ' BPM') : '';
+        const mixLabel = state.audioCanMixInExport ? ' • ✅ Mezcla en video' : '';
+        CLS.updateAudioFullStatus(`Audio completo (${durLabel}${bpmLabel})${mixLabel}`);
+      }
+      if (d.ytDurationBadge && aDur > 0) {
+        d.ytDurationBadge.textContent = CLS.formatDurationShort ? CLS.formatDurationShort(aDur) : (Math.round(aDur) + 's');
+        d.ytDurationBadge.classList.remove('hidden');
+      }
     }
+
+    // If we are using plain lyrics (no LRC/YouTube timed verses) and DSP finished real audio analysis,
+    // snap plain verses intelligently to the real intro/outro & weighted word cadence!
+    if (
+      analysis &&
+      !analysis.isEstimated &&
+      (!Array.isArray(state.rawSyncedVerses) || state.rawSyncedVerses.length === 0) &&
+      typeof CLS.buildSmartTimelineFromPlainText === 'function' &&
+      d.rawLyricsInput &&
+      d.rawLyricsInput.value.trim()
+    ) {
+      const range = CLS.getEffectiveAudioRange ? CLS.getEffectiveAudioRange() : { startSec: state.audioStartSec || 0, spanSec: analysis.durationSec || 28 };
+      state.syncedVerses = CLS.buildSmartTimelineFromPlainText(
+        d.rawLyricsInput.value,
+        range.spanSec,
+        range.startSec,
+        analysis
+      );
+      if (typeof renderVerseSyncEditor === 'function') renderVerseSyncEditor();
+    }
+
     if (typeof CLS.computeCodeSchedule === 'function') {
       CLS.computeCodeSchedule();
     }
@@ -1388,13 +1438,17 @@
       d.audioStartRange.max = String(Math.max(1, Math.floor(fullDur - 1)));
       d.audioStartRange.value = String(state.audioStartSec);
     }
-    if (d.audioStartVal) d.audioStartVal.textContent = state.audioStartSec.toFixed(1) + ' s';
+    if (d.audioStartVal) {
+      d.audioStartVal.textContent = formatMinuteDisplay(state.audioStartSec) + ' (' + Math.round(state.audioStartSec) + 's)';
+    }
     if (d.audioEndRange) {
       d.audioEndRange.max = String(Math.max(10, Math.ceil(fullDur)));
       d.audioEndRange.value = String(state.audioEndSec > 0 ? state.audioEndSec : Math.round(fullDur));
     }
     if (d.audioEndVal) {
-      d.audioEndVal.textContent = state.audioEndSec > 0 ? state.audioEndSec.toFixed(1) + ' s' : 'Completo';
+      d.audioEndVal.textContent = state.audioEndSec > 0
+        ? (formatMinuteDisplay(state.audioEndSec) + ' (' + Math.round(state.audioEndSec) + 's)')
+        : ('Completa (' + formatMinuteDisplay(fullDur) + ')');
     }
     updateMinuteRangeInputs();
 
@@ -1412,10 +1466,12 @@
       renderVerseSyncEditor();
     } else if (d.rawLyricsInput && d.rawLyricsInput.value.trim()) {
       const span = Math.max(4, effectiveEnd - state.audioStartSec);
-      state.syncedVerses = CLS.buildEvenTimelineFromRawText(
+      const builder = CLS.buildSmartTimelineFromPlainText || CLS.buildEvenTimelineFromRawText;
+      state.syncedVerses = builder(
         d.rawLyricsInput.value,
         span,
-        state.audioStartSec
+        state.audioStartSec,
+        state.audioAnalysis
       );
       syncVersesBackToCodeAndSchedule(false);
       renderVerseSyncEditor();
@@ -1447,6 +1503,7 @@
   }
 
   // Expose cross-module functions
+  CLS.switchEditorTab = switchEditorTab;
   CLS.updateMinuteRangeInputs = updateMinuteRangeInputs;
   CLS.onAudioAnalysisReady = onAudioAnalysisReady;
   CLS.applyAudioRangeChange = applyAudioRangeChange;
@@ -1484,8 +1541,17 @@
 
   if (d.songAudio) {
     d.songAudio.addEventListener('loadedmetadata', () => {
-      if (d.songAudio.duration && isFinite(d.songAudio.duration)) {
-        state.audioDurationSec = d.songAudio.duration;
+      if (d.songAudio.duration && isFinite(d.songAudio.duration) && d.songAudio.duration > 0) {
+        const realDur = d.songAudio.duration;
+        const wasCapped = realDur > 35 && (state.audioEndSec <= 30.5 || state.audioDurationSec <= 30.5);
+        state.audioDurationSec = realDur;
+        if (typeof CLS.applyAudioRangeBounds === 'function') {
+          CLS.applyAudioRangeBounds(realDur, wasCapped || state.audioEndSec <= 0);
+        }
+        if (d.ytDurationBadge) {
+          d.ytDurationBadge.textContent = CLS.formatDurationShort ? CLS.formatDurationShort(realDur) : formatMinuteDisplay(realDur);
+          d.ytDurationBadge.classList.remove('hidden');
+        }
       }
       updateMinuteRangeInputs();
       decodeWaveformForCurrentAudio();
@@ -1511,6 +1577,14 @@
   }
 
   d.loadYtBtn.addEventListener('click', CLS.loadYouTubeLink);
+  if (d.ytUrlInput) {
+    d.ytUrlInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        CLS.loadYouTubeLink();
+      }
+    });
+  }
   d.clearYtBtn.addEventListener('click', () => {
     d.ytIframe.removeAttribute('src');
     d.ytUrlInput.value = '';
@@ -1518,8 +1592,10 @@
     d.ytPlayerWrap.classList.remove('flex');
     state.ytSyncActive = false;
     state.ytCurrentTimeSec = 0;
-    if (d.ytStatusBadge) d.ytStatusBadge.textContent = '';
-    if (d.ytDurationBadge) d.ytDurationBadge.textContent = '';
+    if (CLS.setYtStatus) CLS.setYtStatus('Listo', '');
+    if (CLS.setAudioLoadProgress) CLS.setAudioLoadProgress(0, '', false);
+    if (CLS.updateAudioFullStatus && !state.audioUrl) CLS.updateAudioFullStatus('Importa un link de YouTube, sube un MP3 o busca una canción');
+    if (d.ytDurationBadge && !state.audioUrl) d.ytDurationBadge.classList.add('hidden');
   });
   d.fetchLyricsApiBtn.addEventListener('click', CLS.fetchLyricsFromApi);
 
@@ -1625,10 +1701,11 @@
   d.autoDistributeTimesBtn.addEventListener('click', () => {
     const range = CLS.getEffectiveAudioRange ? CLS.getEffectiveAudioRange() : { startSec: state.audioStartSec || 0, spanSec: 28 };
     const joined = state.syncedVerses.map(v => v.text).join('\n') || d.rawLyricsInput.value;
-    state.syncedVerses = CLS.buildEvenTimelineFromRawText(joined, range.spanSec, range.startSec);
+    const builder = CLS.buildSmartTimelineFromPlainText || CLS.buildEvenTimelineFromRawText;
+    state.syncedVerses = builder(joined, range.spanSec, range.startSec, state.audioAnalysis);
     renderVerseSyncEditor();
     syncVersesBackToCodeAndSchedule(true);
-    CLS.showToast('Tiempos repartidos uniformemente con el audio');
+    CLS.showToast('Tiempos repartidos inteligentemente al ritmo e intro del audio');
   });
 
   d.tapCurrentVerseBtn.addEventListener('click', () => {
@@ -1704,25 +1781,28 @@
     });
   }
 
-  // Minute / Lyric Fragment Controls
+  // Minute / Second-to-Minute Fragment Controls
   function handleApplyMinuteRange() {
     const rawStart = d.lyricStartMinInput ? d.lyricStartMinInput.value : '';
     const rawEnd = d.lyricEndMinInput ? d.lyricEndMinInput.value : '';
     const startSec = parseMinuteSafe(rawStart);
     const endSec = parseMinuteSafe(rawEnd);
     if (startSec === null || endSec === null) {
-      CLS.showToast('Formato inválido. Usa mm:ss (ej. 00:45 → 01:20)');
+      CLS.showToast('Formato inválido. Usa segundos (ej. 15) o mm:ss (ej. 00:15 → 02:10)');
       return;
     }
     if (startSec >= endSec) {
-      CLS.showToast('El minuto de inicio debe ser menor al minuto de fin');
+      CLS.showToast('El inicio debe ser menor al tiempo de fin');
       return;
     }
     applyAudioRangeChange(startSec, endSec, false);
+    if (state.isPlaying) {
+      startPlayback(true);
+    }
     const range = CLS.getEffectiveAudioRange ? CLS.getEffectiveAudioRange() : { endSec: state.audioEndSec || endSec };
     const appliedStart = formatMinuteDisplay(state.audioStartSec);
     const appliedEnd = formatMinuteDisplay(state.audioEndSec > state.audioStartSec ? state.audioEndSec : range.endSec);
-    CLS.showToast(`Fragmento aplicado: ${appliedStart} → ${appliedEnd}`);
+    CLS.showToast(`✅ Tramo aplicado: ${appliedStart} → ${appliedEnd}`);
   }
 
   if (d.applyMinuteRangeBtn) {
@@ -1869,8 +1949,8 @@
       d.speedPresetBtns.forEach(b => {
         const active = b === btn;
         b.className = active
-          ? 'speed-preset-btn py-1.5 rounded-lg text-[11px] font-medium bg-rose-600/20 border border-rose-500/40 text-rose-200 transition'
-          : 'speed-preset-btn py-1.5 rounded-lg text-[11px] font-medium bg-white/5 hover:bg-rose-600/25 border border-white/10 text-zinc-200 transition';
+          ? 'speed-preset-btn px-2 py-1 rounded-md text-[10.5px] font-medium bg-rose-600/20 border border-rose-500/40 text-rose-200 transition'
+          : 'speed-preset-btn px-2 py-1 rounded-md text-[10.5px] font-medium bg-white/5 hover:bg-rose-600/25 border border-white/10 text-zinc-200 transition';
       });
       CLS.savePreferences();
       CLS.showToast('Velocidad ajustada a ' + btn.textContent);
@@ -2248,6 +2328,11 @@
     d.audioUpload.value = '';
     if (d.quickAudioUpload) d.quickAudioUpload.value = '';
     d.audioName.textContent = 'Sin audio cargado';
+    if (CLS.updateAudioFullStatus) CLS.updateAudioFullStatus('Importa un link de YouTube, sube un MP3 o busca una canción');
+    if (CLS.setAudioLoadProgress) CLS.setAudioLoadProgress(0, '', false);
+    if (CLS.setYtStatus) CLS.setYtStatus('Listo', '');
+    if (CLS.setLyricsSourceBadge) CLS.setLyricsSourceBadge('', '');
+    if (d.ytDurationBadge) d.ytDurationBadge.classList.add('hidden');
     if (d.quickAudioBadge) d.quickAudioBadge.classList.add('hidden');
     if (d.audioClockLabel) d.audioClockLabel.textContent = '0.0s';
     d.clearAudioBtn.classList.add('hidden');

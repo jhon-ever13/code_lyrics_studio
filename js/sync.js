@@ -123,6 +123,64 @@
     }));
   }
 
+  // Smart envelope- & word-weighted timeline for plain lyrics (respects real instrumental intro, outro & verse lengths!)
+  function buildSmartTimelineFromPlainText(rawText, clipDurationSec, offsetStartSec, audioAnalysis) {
+    const cleanLines = String(rawText || '')
+      .replace(/\r\n/g, '\n')
+      .split('\n')
+      .map(l => l.trim())
+      .filter(Boolean);
+
+    if (cleanLines.length === 0) return [];
+    const startBase = Math.max(0, Number(offsetStartSec) || 0);
+    const rawClipDur = Math.max(6, Number(clipDurationSec) || 28);
+    const analysis = audioAnalysis || (CLS.state && CLS.state.audioAnalysis) || null;
+
+    // 1. Respect detected instrumental intro when starting from beginning of a real analyzed song
+    let leadIn = 0.5;
+    if (analysis && !analysis.isEstimated && isFinite(Number(analysis.introEndSec)) && Number(analysis.introEndSec) > 1.0) {
+      const detectedIntro = Number(analysis.introEndSec);
+      if (startBase <= 1.0 && detectedIntro < rawClipDur * 0.35) {
+        leadIn = Math.max(0.5, Math.min(26, detectedIntro));
+      } else if (startBase > 1.0 && detectedIntro > startBase && detectedIntro < startBase + rawClipDur * 0.28) {
+        leadIn = Math.max(0.5, detectedIntro - startBase);
+      }
+    } else if (startBase === 0 && rawClipDur >= 90) {
+      // Gentle default lead-in for full songs before DSP finishes
+      leadIn = Math.min(6.0, rawClipDur * 0.035);
+    }
+
+    // 2. Respect detected outro cutoff so final lines finish before trailing silence
+    let effectiveSpan = rawClipDur;
+    if (analysis && !analysis.isEstimated && isFinite(Number(analysis.outroStartSec)) && Number(analysis.outroStartSec) > startBase + 6) {
+      const outroRel = Number(analysis.outroStartSec) - startBase;
+      if (outroRel > leadIn + 4 && outroRel < rawClipDur) {
+        effectiveSpan = outroRel;
+      }
+    }
+
+    const tailReserve = Math.min(3.0, Math.max(1.2, effectiveSpan * 0.04));
+    const usableDur = Math.max(4, effectiveSpan - leadIn - tailReserve);
+
+    // 3. Blend proportional word/character weight (55%) + even musical pulse weight (45%)
+    const weights = cleanLines.map((line) => {
+      const words = line.split(/\s+/).filter(Boolean).length;
+      const chars = Math.max(6, line.length);
+      return chars * 0.65 + words * 3.5;
+    });
+    const avgWeight = weights.reduce((a, b) => a + b, 0) / Math.max(1, weights.length);
+    const blended = weights.map((w) => 0.55 * w + 0.45 * avgWeight);
+    const totalWeight = blended.reduce((a, b) => a + b, 0) || 1;
+
+    let cursor = startBase + leadIn;
+    return cleanLines.map((text, idx) => {
+      const t = Number(cursor.toFixed(2));
+      const step = (blended[idx] / totalWeight) * usableDur;
+      cursor += step;
+      return { time: t, text };
+    });
+  }
+
   function getEffectiveAudioRange() {
     const state = CLS.state || {};
     const d = CLS.dom || {};
@@ -1239,6 +1297,7 @@
   CLS.getEffectiveVerseTime = getEffectiveVerseTime;
   CLS.extractLyricSpan = extractLyricSpan;
   CLS.buildEvenTimelineFromRawText = buildEvenTimelineFromRawText;
+  CLS.buildSmartTimelineFromPlainText = buildSmartTimelineFromPlainText;
   CLS.adaptLrcVersesForAudio = adaptLrcVersesForAudio;
   CLS.computeCodeSchedule = computeCodeSchedule;
   CLS.buildScheduleFromSyncedVerses = computeCodeSchedule;

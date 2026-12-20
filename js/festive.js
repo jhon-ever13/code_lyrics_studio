@@ -910,44 +910,43 @@
     return barH;
   }
 
-  // --- 3D LYRIC PINE TREE (PINE CONE BUILT ENTIRELY FROM RISING SONG LYRICS!) ---
+  // --- 3D PYRAMIDAL CODE & LYRIC PINE TREE (FULL REAL 3D PINE + STACKED CODE BASE -> TIP!) ---
   const LYRIC_SLOT_COUNT = 320;
-  const LYRIC_TREE_SLOTS = [];
+  const LYRIC_TIER_COUNT = 14;
+  const LYRIC_TIER_GEOM = [];
 
-  (function buildLyricTreeSlots() {
-    const rng = mulberry32(20261231);
-    const turns = 10.2;
-    for (let i = 0; i < LYRIC_SLOT_COUNT; i++) {
-      const frac = i / (LYRIC_SLOT_COUNT - 1);
-      // Slight bottom bias so the wider lower skirt has plenty of dense letters
-      const h = 0.02 + Math.pow(frac, 0.86) * 0.94;
-      const coneProfile = Math.pow(1 - h * 0.95, 0.88) * (1 + (h < 0.14 ? (0.14 - h) * 0.55 : 0));
-      const r = Math.max(0.04, coneProfile * (0.94 + (rng() - 0.5) * 0.12));
-      const theta = frac * turns * Math.PI * 2;
-      // Assign Christmas color roles + original syntax/text color role
-      let role = 'pine-mid';
-      if (i % 13 === 2) role = 'text-color';
-      else if (i % 9 === 0) role = 'red-ornament';
-      else if (i % 5 === 0) role = 'gold-light';
-      else if (i % 2 === 0) role = 'pine-bright';
-      LYRIC_TREE_SLOTS.push({
-        idx: i,
+  (function buildLyricTierGeometry() {
+    for (let k = 0; k < LYRIC_TIER_COUNT; k++) {
+      const frac = k / (LYRIC_TIER_COUNT - 1); // 0 = wide base, 1 = narrow tip
+      const h = 0.065 + frac * 0.835;
+      const coneR = Math.pow(1 - h * 0.93, 0.88) * (1 + (h < 0.14 ? (0.14 - h) * 0.48 : 0));
+      // Target readable character capacity scales cleanly with pine width (30 chars at base -> 5 at tip)
+      const maxChars = Math.max(4, Math.round(4 + coneR * 27));
+      LYRIC_TIER_GEOM.push({
+        idx: k,
+        frac,
         h,
-        r,
-        theta,
-        phase: rng() * Math.PI * 2,
-        role
+        coneR,
+        maxChars,
+        phase: k * 0.62
       });
     }
   })();
 
   const lyricTreeRuntime = {
-    slotChars: new Array(LYRIC_SLOT_COUNT).fill(''),
-    slotColors: new Array(LYRIC_SLOT_COUNT).fill(''),
-    slotFilled: new Array(LYRIC_SLOT_COUNT).fill(false),
-    slotPulse: new Array(LYRIC_SLOT_COUNT).fill(0),
+    tiers: [],
+    targetTiers: [],
+    totalTierChars: 0,
+    tierReveal: new Array(LYRIC_TIER_COUNT).fill(0),
+    tierPulse: new Array(LYRIC_TIER_COUNT).fill(0),
+    tierCharPulse: Array.from({ length: LYRIC_TIER_COUNT }, () => []),
+    tierMorphIdx: new Array(LYRIC_TIER_COUNT).fill(0),
+    morphWavePos: LYRIC_TIER_COUNT,
+    builtHeight: 0.10,
     flying: [],
-    nextSlotIdx: 0,
+    nextCursorGlobal: 0,
+    lastAnchorLine: -1,
+    lastWordShift: -1,
     lastTypedChars: -1,
     lastLine: -1,
     lastChar: -1,
@@ -956,14 +955,36 @@
   };
 
   function resetLyricTreeRuntime() {
-    lyricTreeRuntime.slotFilled.fill(false);
-    lyricTreeRuntime.slotPulse.fill(0);
-    lyricTreeRuntime.slotColors.fill('');
+    lyricTreeRuntime.tierReveal.fill(0);
+    lyricTreeRuntime.tierPulse.fill(0);
+    for (let k = 0; k < LYRIC_TIER_COUNT; k++) {
+      lyricTreeRuntime.tierCharPulse[k] = [];
+      lyricTreeRuntime.tierMorphIdx[k] = 0;
+    }
+    lyricTreeRuntime.morphWavePos = LYRIC_TIER_COUNT;
+    lyricTreeRuntime.builtHeight = 0.10;
     lyricTreeRuntime.flying.length = 0;
-    lyricTreeRuntime.nextSlotIdx = 0;
+    lyricTreeRuntime.nextCursorGlobal = 0;
+    lyricTreeRuntime.lastAnchorLine = -1;
+    lyricTreeRuntime.lastWordShift = -1;
     lyricTreeRuntime.lastTypedChars = -1;
     lyricTreeRuntime.lastLine = -1;
     lyricTreeRuntime.lastChar = -1;
+    lyricTreeRuntime.lastPoolKey = '';
+  }
+
+  function cloneTierList(list) {
+    return (list || []).map((t) => ({
+      idx: t.idx,
+      h: t.h,
+      frac: t.frac,
+      coneR: t.coneR,
+      maxChars: t.maxChars,
+      phase: t.phase,
+      text: t.text,
+      charLen: t.charLen,
+      chars: t.chars.map((c) => ({ ch: c.ch, cls: c.cls, color: c.color }))
+    }));
   }
 
   function extractCleanLyricsStream() {
@@ -1001,7 +1022,7 @@
     return joined || 'Feliz Navidad Prospero Año Nuevo';
   }
 
-  // Multiplies short lyrics automatically so all 320 3D pine tree slots are always lush and full
+  // Kept for compatibility & short-lyric multiplication verification
   function buildMultipliedLyricSlots(cleanText, targetCount) {
     const count = Number(targetCount) || LYRIC_SLOT_COUNT;
     const base = String(cleanText || '').replace(/\s*·\s*/g, ' ').replace(/\s+/g, ' ').trim() || 'Feliz Navidad';
@@ -1025,6 +1046,234 @@
     const d = CLS.dom || {};
     const key = (d.codeFontSelect && d.codeFontSelect.value) || state.codeFont || 'jetbrains';
     return (CLS.CODE_FONTS && CLS.CODE_FONTS[key] && CLS.CODE_FONTS[key].canvas) || '"JetBrains Mono", monospace';
+  }
+
+  // Maps syntax token classes to high-contrast festive+syntax colors that pop crisply over dark evergreen pine
+  function resolveFestiveSyntaxColor(cls, syntaxTheme, tierIdx, charIdx) {
+    const base = (syntaxTheme && (syntaxTheme[cls] || syntaxTheme[''])) || '#e6edf3';
+    if (cls === 'tok-str') return base; // Preserve real lyric/string syntax color (amber/gold/peach)
+    if (cls === 'tok-kw') return base;  // Preserve keyword syntax color (blue/pink/purple)
+    if (cls === 'tok-fn') return base;  // Preserve function syntax color (gold/yellow)
+    if (cls === 'tok-type' || cls === 'tok-num') return base;
+    if (cls === 'tok-cm') return '#86efac'; // Spruce bright green for comments
+    if (cls === 'tok-op') return (tierIdx + charIdx) % 3 === 0 ? '#fef08a' : '#4ade80';
+    // Plain identifiers & separators blend festive emerald/gold highlights cleanly
+    if (cls === 'tok-festive-gold') return '#fef08a';
+    if (cls === 'tok-festive-red') return '#ff4d6d';
+    if (cls === 'tok-festive-green') return '#4ade80';
+    return base;
+  }
+
+  // Builds 14 non-overlapping pyramidal code+lyric tiers anchored at the LIVE active song line so letters change dynamically!
+  function buildPyramidalCodeTiers(lines, tokenizedLines, cleanLyrics, syntaxTheme, anchorLineIdx, wordShift) {
+    const pal = syntaxTheme || getActiveSyntaxPalette();
+    const lineWordGroups = []; // Array<{ lineIdx, units: Array<{ text, chars }> }>
+
+    const extractWordsFromTokens = (tokArr) => {
+      const units = [];
+      let curChars = [];
+      let curText = '';
+      const flush = () => {
+        if (curChars.length > 0) {
+          units.push({ text: curText, chars: curChars });
+          curChars = [];
+          curText = '';
+        }
+      };
+      for (let t = 0; t < tokArr.length; t++) {
+        const tok = tokArr[t];
+        const txt = String(tok && tok.text || '');
+        const cls = (tok && tok.cls) || '';
+        for (let c = 0; c < txt.length; c++) {
+          const ch = txt[c];
+          if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') {
+            flush();
+          } else {
+            curText += ch;
+            curChars.push({ ch, cls });
+          }
+        }
+      }
+      flush();
+      return units;
+    };
+
+    const srcLines = Array.isArray(lines) ? lines : [];
+    const srcToks = Array.isArray(tokenizedLines) ? tokenizedLines : [];
+    for (let i = 0; i < srcLines.length; i++) {
+      const raw = String(srcLines[i] || '').trim();
+      if (!raw) continue;
+      const units = (srcToks[i] && srcToks[i].length > 0)
+        ? extractWordsFromTokens(srcToks[i])
+        : extractWordsFromTokens([{ text: raw, cls: 'tok-str' }]);
+      if (units.length > 0) {
+        lineWordGroups.push({ lineIdx: i, units });
+      }
+    }
+
+    // Order lines starting from the LIVE active line (anchorLineIdx) cascading upward through recent verses!
+    const wordUnits = [];
+    const anchor = Math.max(0, Number(anchorLineIdx) || 0);
+    if (lineWordGroups.length > 0) {
+      let anchorGroupPos = 0;
+      for (let g = 0; g < lineWordGroups.length; g++) {
+        if (lineWordGroups[g].lineIdx <= anchor) anchorGroupPos = g;
+      }
+      // First push active line -> earlier sung lines (so newest lyrics enter base T00 and push older lyrics upward!)
+      for (let g = anchorGroupPos; g >= 0; g--) {
+        const grp = lineWordGroups[g].units;
+        for (let u = 0; u < grp.length; u++) wordUnits.push(grp[u]);
+      }
+      // Append remaining song lines as rich variety pool for early frames / short intros
+      for (let g = anchorGroupPos + 1; g < lineWordGroups.length; g++) {
+        const grp = lineWordGroups[g].units;
+        for (let u = 0; u < grp.length; u++) wordUnits.push(grp[u]);
+      }
+    }
+
+    // Fallback to clean lyrics if code lines were empty
+    if (wordUnits.length === 0) {
+      const words = String(cleanLyrics || 'Feliz Navidad ✨').split(/\s+/).filter(Boolean);
+      words.forEach((w, idx) => {
+        const cls = idx % 3 === 0 ? 'tok-str' : (idx % 3 === 1 ? 'tok-fn' : 'tok-festive-green');
+        wordUnits.push({
+          text: w,
+          chars: w.split('').map(ch => ({ ch, cls }))
+        });
+      });
+    }
+
+    const tiers = [];
+    const shift = Math.max(0, Number(wordShift) || 0);
+    let unitCursor = wordUnits.length > 0 ? (shift % wordUnits.length) : 0;
+
+    for (let k = 0; k < LYRIC_TIER_COUNT; k++) {
+      const g = LYRIC_TIER_GEOM[k];
+      const cap = g.maxChars;
+      const rowChars = [];
+      let rowText = '';
+
+      // Top apex tip tier (k === LYRIC_TIER_COUNT - 1): crisp lyric word from active/recent verses or golden emblem
+      if (k === LYRIC_TIER_COUNT - 1) {
+        let lyricCandidate = null;
+        for (let off = 0; off < wordUnits.length; off++) {
+          const cand = wordUnits[(shift + off) % wordUnits.length];
+          const stripped = cand.text.replace(/^["'().,:;¡¿!?]+|["'().,:;¡¿!?]+$/g, '');
+          if (stripped.length >= 2 && stripped.length <= cap && cand.chars.some(ch => ch.cls === 'tok-str')) {
+            lyricCandidate = { cand, stripped };
+            break;
+          }
+        }
+        const topText = lyricCandidate ? lyricCandidate.stripped : '✦★✦';
+        for (let c = 0; c < topText.length; c++) {
+          const isSym = topText[c] === '✦' || topText[c] === '★';
+          rowChars.push({
+            ch: topText[c],
+            cls: isSym ? 'tok-festive-gold' : 'tok-str',
+            color: isSym ? '#fef08a' : resolveFestiveSyntaxColor('tok-str', pal, k, c)
+          });
+        }
+        rowText = topText;
+      } else {
+        // Pack whole readable code/lyric words to fill >= 82% of each tier's exact conical width -> clean pyramid!
+        const minTarget = Math.max(3, Math.floor(cap * 0.82));
+        let safety = 0;
+        while (rowChars.length < cap && safety < 50) {
+          safety++;
+          const sepNeeded = rowChars.length > 0 ? 1 : 0;
+          const spaceLeft = cap - rowChars.length - sepNeeded;
+          if (spaceLeft <= 0) break;
+
+          let chosenIdx = unitCursor % wordUnits.length;
+          let u = wordUnits[chosenIdx];
+
+          // If the next word is too long and the row isn't full enough yet, look ahead for a shorter word that fits cleanly
+          if (u.chars.length > spaceLeft && rowChars.length < minTarget) {
+            let foundShort = -1;
+            const searchMax = Math.min(wordUnits.length, 16);
+            for (let off = 1; off < searchMax; off++) {
+              const candIdx = (unitCursor + off) % wordUnits.length;
+              if (wordUnits[candIdx].chars.length <= spaceLeft) {
+                foundShort = candIdx;
+                break;
+              }
+            }
+            if (foundShort !== -1) {
+              chosenIdx = foundShort;
+              u = wordUnits[chosenIdx];
+            }
+          }
+
+          if (u.chars.length <= spaceLeft) {
+            if (sepNeeded) {
+              const sepChar = (rowChars.length % 11 === 0) ? '·' : ' ';
+              rowChars.push({
+                ch: sepChar,
+                cls: 'tok-festive-gold',
+                color: '#fef08a'
+              });
+              rowText += sepChar;
+            }
+            for (let c = 0; c < u.chars.length; c++) {
+              const src = u.chars[c];
+              rowChars.push({
+                ch: src.ch,
+                cls: src.cls,
+                color: resolveFestiveSyntaxColor(src.cls, pal, k, rowChars.length)
+              });
+              rowText += src.ch;
+            }
+            unitCursor = (chosenIdx + 1) % wordUnits.length;
+          } else if (rowChars.length < minTarget) {
+            // Take a clean prefix so the tier preserves the crisp pyramidal pine silhouette
+            if (sepNeeded && spaceLeft >= 3) {
+              rowChars.push({ ch: ' ', cls: 'tok-festive-gold', color: '#fef08a' });
+              rowText += ' ';
+            }
+            const sliceLen = Math.min(u.chars.length, cap - rowChars.length);
+            for (let c = 0; c < sliceLen; c++) {
+              const src = u.chars[c];
+              rowChars.push({
+                ch: src.ch,
+                cls: src.cls,
+                color: resolveFestiveSyntaxColor(src.cls, pal, k, rowChars.length)
+              });
+              rowText += src.ch;
+            }
+            unitCursor = (chosenIdx + 1) % wordUnits.length;
+            break;
+          } else {
+            break;
+          }
+        }
+      }
+
+      // Add subtle Christmas sparkle edge accents on wider tiers so silhouette edges glow
+      if (k < LYRIC_TIER_COUNT - 2 && rowChars.length > 0) {
+        const edgeCls = k % 3 === 0 ? 'tok-festive-red' : (k % 2 === 0 ? 'tok-festive-gold' : 'tok-festive-green');
+        const edgeCol = resolveFestiveSyntaxColor(edgeCls, pal, k, 0);
+        const edgeSym = k % 3 === 0 ? '•' : '✦';
+        if (rowChars.length + 2 <= cap + 2) {
+          rowChars.unshift({ ch: edgeSym, cls: edgeCls, color: edgeCol });
+          rowChars.push({ ch: edgeSym, cls: edgeCls, color: edgeCol });
+          rowText = edgeSym + rowText + edgeSym;
+        }
+      }
+
+      tiers.push({
+        idx: k,
+        h: g.h,
+        frac: g.frac,
+        coneR: g.coneR,
+        maxChars: cap,
+        phase: g.phase,
+        text: rowText,
+        chars: rowChars,
+        charLen: rowChars.length
+      });
+    }
+
+    return tiers;
   }
 
   // Draws the single floating syntax-highlighted code line at the bottom (no box/window!)
@@ -1162,75 +1411,218 @@
       ctx.fill();
     }
 
+    // Extract recent 1..3 char mini-word at the cursor for visually recognizable rising fragments
+    const fullTypedText = pieces.map(p => p.text).join('').trim();
+    const recentWordMatch = fullTypedText.match(/([^\s]{1,5})$/);
+    const lastFragment = recentWordMatch ? recentWordMatch[1] : (lastVisibleChar || '✦');
+
     ctx.restore();
     return {
       cursorX: launchX,
       cursorY: lineY - 6,
       lastVisibleChar,
-      lastVisibleColor
+      lastVisibleColor,
+      lastFragment
     };
   }
 
   function drawLyricPineTree3D(ctx, W, H, tSec, buildProg, snowIntensity, bass, headerText) {
     const state = CLS.state || {};
+    const d = CLS.dom || {};
     const sf = Math.min(W, H) / 380;
     const b = Math.max(0, Math.min(1, bass || 0));
     const angle = tSec * 0.56;
     const fontFamily = getActiveFontCanvas();
+    const syntaxTheme = getActiveSyntaxPalette();
+    const sprites = ensurePineSprites();
 
-    const ensureLyricPool = () => {
+    const curLineNow = Math.max(0, state.currentLine || 0);
+    const curCharNow = Math.max(0, state.currentChar || 0);
+    const nonEmptyLineCount = Array.isArray(state.lines)
+      ? state.lines.filter((l) => String(l || '').trim().length > 0).length
+      : 0;
+    // Keep full active verse intact at base T00 on normal songs; gently roll words on very short 1-3 line songs!
+    const wordShiftNow = nonEmptyLineCount <= 3 ? Math.floor(curCharNow / 14) : 0;
+
+    const morphTierCharacters = (tierIdx, maxCharsToMorph) => {
+      const curTier = lyricTreeRuntime.tiers[tierIdx];
+      const tgtTier = lyricTreeRuntime.targetTiers[tierIdx];
+      if (!curTier || !tgtTier) return false;
+      let startIdx = lyricTreeRuntime.tierMorphIdx[tierIdx] || 0;
+      const targetLen = tgtTier.charLen;
+      if (startIdx >= targetLen && curTier.text === tgtTier.text) return false;
+
+      if (curTier.chars.length !== targetLen) {
+        // Resize array cleanly keeping existing characters while morphing to new tier length
+        const resized = new Array(targetLen);
+        const pulses = new Array(targetLen).fill(0);
+        for (let c = 0; c < targetLen; c++) {
+          resized[c] = curTier.chars[c] || { ch: tgtTier.chars[c].ch, cls: tgtTier.chars[c].cls, color: tgtTier.chars[c].color };
+          pulses[c] = (lyricTreeRuntime.tierCharPulse[tierIdx] && lyricTreeRuntime.tierCharPulse[tierIdx][c]) || 0;
+        }
+        curTier.chars = resized;
+        curTier.charLen = targetLen;
+        lyricTreeRuntime.tierCharPulse[tierIdx] = pulses;
+        if (lyricTreeRuntime.tierReveal[tierIdx] > targetLen) {
+          lyricTreeRuntime.tierReveal[tierIdx] = targetLen;
+        }
+      }
+
+      const endIdx = Math.min(targetLen, startIdx + Math.max(1, maxCharsToMorph));
+      let changed = false;
+      for (let c = startIdx; c < endIdx; c++) {
+        const nextC = tgtTier.chars[c];
+        const prevC = curTier.chars[c];
+        if (!prevC || prevC.ch !== nextC.ch || prevC.color !== nextC.color) {
+          curTier.chars[c] = { ch: nextC.ch, cls: nextC.cls, color: nextC.color };
+          lyricTreeRuntime.tierCharPulse[tierIdx][c] = 1.0;
+          changed = true;
+        }
+      }
+      lyricTreeRuntime.tierMorphIdx[tierIdx] = endIdx;
+      curTier.text = curTier.chars.map((x) => x.ch).join('');
+      if (changed) {
+        lyricTreeRuntime.tierPulse[tierIdx] = Math.max(lyricTreeRuntime.tierPulse[tierIdx], 0.72);
+      }
+      return changed;
+    };
+
+    const ensureTierPool = (snapImmediate) => {
       const cleanLyrics = extractCleanLyricsStream();
-      if (lyricTreeRuntime.lastPoolKey !== cleanLyrics) {
-        lyricTreeRuntime.lastPoolKey = cleanLyrics;
-        const mult = buildMultipliedLyricSlots(cleanLyrics, LYRIC_SLOT_COUNT);
-        for (let i = 0; i < LYRIC_SLOT_COUNT; i++) {
-          lyricTreeRuntime.slotChars[i] = mult[i];
+      const themeKey = (d.syntaxThemeSelect && d.syntaxThemeSelect.value) || 'vscode';
+      const lineKey = Array.isArray(state.lines) ? state.lines.join('|') : '';
+      const poolKey = themeKey + '::' + cleanLyrics + '::' + lineKey;
+      const poolChanged = lyricTreeRuntime.lastPoolKey !== poolKey || lyricTreeRuntime.tiers.length !== LYRIC_TIER_COUNT;
+      const anchorChanged = lyricTreeRuntime.lastAnchorLine !== curLineNow || lyricTreeRuntime.lastWordShift !== wordShiftNow;
+
+      if (poolChanged || anchorChanged) {
+        const freshTargets = buildPyramidalCodeTiers(
+          state.lines,
+          state.tokenizedLines,
+          cleanLyrics,
+          syntaxTheme,
+          curLineNow,
+          wordShiftNow
+        );
+        lyricTreeRuntime.targetTiers = freshTargets;
+        lyricTreeRuntime.lastAnchorLine = curLineNow;
+        lyricTreeRuntime.lastWordShift = wordShiftNow;
+
+        let tot = 0;
+        for (let i = 0; i < freshTargets.length; i++) tot += freshTargets[i].charLen;
+        lyricTreeRuntime.totalTierChars = Math.max(1, tot);
+
+        if (poolChanged || snapImmediate) {
+          lyricTreeRuntime.lastPoolKey = poolKey;
+          lyricTreeRuntime.tiers = cloneTierList(freshTargets);
+          for (let i = 0; i < LYRIC_TIER_COUNT; i++) {
+            lyricTreeRuntime.tierMorphIdx[i] = freshTargets[i].charLen;
+            lyricTreeRuntime.tierCharPulse[i] = new Array(freshTargets[i].charLen).fill(0);
+            if (lyricTreeRuntime.tierReveal[i] > freshTargets[i].charLen) {
+              lyricTreeRuntime.tierReveal[i] = freshTargets[i].charLen;
+            }
+          }
+          lyricTreeRuntime.morphWavePos = LYRIC_TIER_COUNT;
+        } else {
+          // Trigger live upward golden morph wave from Base (T00) -> Tip (T13) so pine letters visibly change!
+          for (let i = 0; i < LYRIC_TIER_COUNT; i++) {
+            lyricTreeRuntime.tierMorphIdx[i] = 0;
+          }
+          lyricTreeRuntime.morphWavePos = 0;
         }
       }
     };
 
-    // 1. Sync multiplied lyric character slots whenever lyrics change
-    ensureLyricPool();
+    ensureTierPool(false);
 
-    // 2. Deep studio winter teal night sky + soft snowy floor spotlight
+    // Helper: maps global sequential character index (0..totalTierChars-1) -> { tierIdx, charOffset }
+    const locateGlobalTierSlot = (globalIdx) => {
+      let rem = Math.max(0, globalIdx);
+      for (let k = 0; k < lyricTreeRuntime.tiers.length; k++) {
+        const len = lyricTreeRuntime.tiers[k].charLen;
+        if (rem < len) return { tierIdx: k, charOffset: rem };
+        rem -= len;
+      }
+      const lastK = Math.max(0, lyricTreeRuntime.tiers.length - 1);
+      return { tierIdx: lastK, charOffset: Math.max(0, (lyricTreeRuntime.tiers[lastK] && lyricTreeRuntime.tiers[lastK].charLen || 1) - 1) };
+    };
+
+    // 1. Studio Winter Teal Night Sky + Twinkling Stars + Snowy Floor Spotlight
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#061a22');
-    sky.addColorStop(0.46, '#0c2e38');
-    sky.addColorStop(0.74, '#16404a');
-    sky.addColorStop(0.88, '#1a3843');
-    sky.addColorStop(1, '#08141b');
+    sky.addColorStop(0, '#05171f');
+    sky.addColorStop(0.45, '#0b2d37');
+    sky.addColorStop(0.75, '#16424c');
+    sky.addColorStop(0.89, '#193742');
+    sky.addColorStop(1, '#07131a');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    const studioBackGlow = ctx.createRadialGradient(W / 2, H * 0.45, 16, W / 2, H * 0.45, W * 0.72);
-    studioBackGlow.addColorStop(0, 'rgba(26, 98, 92, 0.34)');
-    studioBackGlow.addColorStop(0.65, 'rgba(12, 46, 54, 0.12)');
+    // Subtle starry sky above the pine silhouette
+    ctx.save();
+    for (let i = 0; i < SKY_STARS.length; i++) {
+      const st = SKY_STARS[i];
+      ctx.fillStyle = '#fef9c3';
+      ctx.globalAlpha = 0.14 + 0.34 * Math.abs(Math.sin(tSec * st.speed + st.phase));
+      ctx.beginPath();
+      ctx.arc(st.x * W, st.y * H * 0.72, st.r * sf * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    const studioBackGlow = ctx.createRadialGradient(W / 2, H * 0.45, 16, W / 2, H * 0.45, W * 0.74);
+    studioBackGlow.addColorStop(0, 'rgba(30, 108, 102, 0.38)');
+    studioBackGlow.addColorStop(0.62, 'rgba(12, 50, 58, 0.14)');
     studioBackGlow.addColorStop(1, 'transparent');
     ctx.fillStyle = studioBackGlow;
     ctx.fillRect(0, 0, W, H);
 
-    const headerH = headerText ? Math.max(36, Math.round(H * 0.085)) : 0;
-    const treeZoneTop = headerH + H * 0.065;
-    const treeBaseY = H * 0.785;
-    const treeH = Math.min((treeBaseY - treeZoneTop) * 0.88, W * 1.05);
-    const treeW = treeH * 0.78;
+    // Responsive 3D Pine Geometry across 9:16, 1:1, and 16:9
+    const headerH = headerText ? Math.max(30, Math.round(H * 0.082)) : 0;
+    const starHeadroom = Math.max(24, Math.round(H * 0.064));
+    const treeBaseY = H * 0.805;
+    const availTreeH = Math.max(110, treeBaseY - (headerH + starHeadroom));
+    const treeH = Math.max(110, Math.min(availTreeH * 0.95, W * 1.12));
+    const treeW = treeH * 0.84;
     const cx = W / 2;
 
-    // Snowy illuminated floor pool underneath the 3D lyric pine
-    const floorPool = ctx.createRadialGradient(cx, treeBaseY + 14 * sf, W * 0.04, cx, treeBaseY + 14 * sf, W * 0.64);
-    floorPool.addColorStop(0, 'rgba(176, 214, 224, 0.48)');
-    floorPool.addColorStop(0.5, 'rgba(98, 146, 160, 0.22)');
+    // Illuminated snowy floor plane underneath the pine
+    const floorPool = ctx.createRadialGradient(cx, treeBaseY + 14 * sf, W * 0.04, cx, treeBaseY + 14 * sf, W * 0.68);
+    floorPool.addColorStop(0, 'rgba(182, 218, 228, 0.52)');
+    floorPool.addColorStop(0.52, 'rgba(104, 152, 166, 0.25)');
     floorPool.addColorStop(1, 'rgba(8, 22, 30, 0)');
     ctx.fillStyle = floorPool;
-    ctx.fillRect(0, treeBaseY - H * 0.08, W, H * 0.22);
+    ctx.fillRect(0, treeBaseY - H * 0.08, W, H * 0.24);
 
     // Gentle drifting winter snow
     drawWinterSnow(ctx, W, H, tSec, snowIntensity);
 
-    // 3. Draw the single floating syntax-highlighted code line at bottom FIRST to get exact launch coordinates!
+    // Ground Contact Shadow + Warm Christmas Golden/Emerald Floor Reflection (drawn behind the bottom floating code line)
+    const prevGrowEase = easeOutCubic(Math.min(1, lyricTreeRuntime.builtHeight || 0.14));
+    ctx.save();
+    const shadowW = treeW * (0.48 + 0.52 * prevGrowEase);
+    const contactShadow = ctx.createRadialGradient(cx, treeBaseY + 8 * sf, 4, cx, treeBaseY + 8 * sf, Math.max(14, shadowW * 0.82));
+    contactShadow.addColorStop(0, 'rgba(3, 14, 18, 0.82)');
+    contactShadow.addColorStop(0.55, 'rgba(6, 22, 28, 0.42)');
+    contactShadow.addColorStop(1, 'transparent');
+    ctx.fillStyle = contactShadow;
+    ctx.beginPath();
+    ctx.ellipse(cx, treeBaseY + 8 * sf, Math.max(14, shadowW * 0.82), Math.max(5, shadowW * 0.16), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const warmFloor = ctx.createRadialGradient(cx, treeBaseY + 4 * sf, 6, cx, treeBaseY + 4 * sf, Math.max(18, shadowW * 1.12));
+    warmFloor.addColorStop(0, 'rgba(253, 224, 110, ' + (0.26 * prevGrowEase + b * 0.10).toFixed(3) + ')');
+    warmFloor.addColorStop(0.45, 'rgba(74, 222, 128, ' + (0.14 * prevGrowEase + b * 0.06).toFixed(3) + ')');
+    warmFloor.addColorStop(1, 'transparent');
+    ctx.fillStyle = warmFloor;
+    ctx.beginPath();
+    ctx.ellipse(cx, treeBaseY + 4 * sf, Math.max(18, shadowW * 1.12), Math.max(6, shadowW * 0.21), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Render Single Floating Syntax-Highlighted Code Line at Bottom (crisp on top of floor glow!)
     const cursorInfo = drawFloatingSingleCodeLine(ctx, W, H, tSec, b);
 
-    // 4. Advance flying letters & slot locking synced with real typed lyrics!
+    // 3. Advance Physics & Sync Rising Code Fragments (Base -> Tip!)
     let dt = 0.016;
     if (lyricTreeRuntime.lastTimeSec > 0) {
       const rawDt = tSec - lyricTreeRuntime.lastTimeSec;
@@ -1242,66 +1634,110 @@
     const typedChars = Math.max(0, Number(state.typedChars) || 0);
     const curLine = state.currentLine || 0;
     const curChar = state.currentChar || 0;
+    const totalTierChars = lyricTreeRuntime.totalTierChars;
 
-    // Detect restart or backward seek
+    // Helper: fill all tiers up to a fraction 0..1 immediately (for seek/paused/Ver todo)
+    const syncTiersToRatio = (ratio) => {
+      const clamped = Math.max(0, Math.min(1, ratio));
+      let budget = Math.round(clamped * totalTierChars);
+      for (let k = 0; k < lyricTreeRuntime.tiers.length; k++) {
+        const len = lyricTreeRuntime.tiers[k].charLen;
+        const rev = Math.min(len, budget);
+        lyricTreeRuntime.tierReveal[k] = rev;
+        budget -= rev;
+      }
+      lyricTreeRuntime.nextCursorGlobal = Math.round(clamped * totalTierChars);
+      lyricTreeRuntime.builtHeight = Math.max(0.12, clamped);
+    };
+
     if (typedChars === 0 && curLine === 0 && curChar === 0) {
       if (lyricTreeRuntime.lastTypedChars > 0) {
         resetLyricTreeRuntime();
-        ensureLyricPool();
+        ensureTierPool(true);
         lyricTreeRuntime.lastTimeSec = tSec;
       }
-    } else if (lyricTreeRuntime.lastTypedChars !== -1 && typedChars < lyricTreeRuntime.lastTypedChars - 3) {
-      // User scrubbed backward: sync filled slots cleanly to new ratio
+    } else if (lyricTreeRuntime.lastTypedChars !== -1 && (typedChars < lyricTreeRuntime.lastTypedChars - 3 || typedChars > lyricTreeRuntime.lastTypedChars + 40)) {
+      // User scrubbed backward or jumped forward on audio timeline: snap pine immediately to current song section!
       resetLyricTreeRuntime();
-      ensureLyricPool();
+      ensureTierPool(true);
       lyricTreeRuntime.lastTimeSec = tSec;
-      const targetFilled = Math.min(LYRIC_SLOT_COUNT, Math.floor((typedChars / totalChars) * LYRIC_SLOT_COUNT));
-      for (let i = 0; i < targetFilled; i++) lyricTreeRuntime.slotFilled[i] = true;
-      lyricTreeRuntime.nextSlotIdx = targetFilled % LYRIC_SLOT_COUNT;
+      syncTiersToRatio(Math.max(0.28, typedChars / totalChars));
     }
 
-    // If "Ver todo" / finished / paused mid-song with empty tree, sync filled slots immediately
     if (state.isFinished) {
-      for (let i = 0; i < LYRIC_SLOT_COUNT; i++) lyricTreeRuntime.slotFilled[i] = true;
-      lyricTreeRuntime.nextSlotIdx = LYRIC_SLOT_COUNT;
-    } else if (!state.isPlaying && typedChars > 0 && lyricTreeRuntime.nextSlotIdx === 0) {
-      const targetFilled = Math.min(LYRIC_SLOT_COUNT, Math.max(18, Math.floor((typedChars / totalChars) * LYRIC_SLOT_COUNT)));
-      for (let i = 0; i < targetFilled; i++) lyricTreeRuntime.slotFilled[i] = true;
-      lyricTreeRuntime.nextSlotIdx = targetFilled % LYRIC_SLOT_COUNT;
+      ensureTierPool(true);
+      syncTiersToRatio(1);
+    } else if (!state.isPlaying && typedChars > 0 && lyricTreeRuntime.nextCursorGlobal === 0) {
+      ensureTierPool(true);
+      syncTiersToRatio(Math.max(0.24, typedChars / totalChars));
     } else if (state.isPlaying && (typedChars > lyricTreeRuntime.lastTypedChars || curLine !== lyricTreeRuntime.lastLine || curChar !== lyricTreeRuntime.lastChar)) {
       const charDelta = lyricTreeRuntime.lastTypedChars >= 0
         ? Math.max(1, Math.min(8, typedChars - lyricTreeRuntime.lastTypedChars))
         : 1;
-      // Auto-multiply rising letters if song lyrics are shorter than the 320 tree slots!
-      const multPerChar = Math.max(1, Math.min(5, Math.ceil(LYRIC_SLOT_COUNT / Math.max(24, totalChars * 0.72))));
-      const toLaunch = Math.min(10, charDelta * multPerChar);
 
-      for (let k = 0; k < toLaunch; k++) {
-        const slotIdx = lyricTreeRuntime.nextSlotIdx % LYRIC_SLOT_COUNT;
-        lyricTreeRuntime.nextSlotIdx = (lyricTreeRuntime.nextSlotIdx + 1) % LYRIC_SLOT_COUNT;
-        // Prefer the actual character just typed for hero particle, and multiplied lyric pool for twin particles
-        const chosenChar = (k === 0 && cursorInfo.lastVisibleChar && /[A-Za-z0-9áéíóúñÁÉÍÓÚÑ¡¿!?♥✦]/.test(cursorInfo.lastVisibleChar))
-          ? cursorInfo.lastVisibleChar
-          : (lyricTreeRuntime.slotChars[slotIdx] || '✦');
+      // Build pine cleanly within first ~40% of song (or full short song) so remaining verses cascade dynamically!
+      const buildBudgetChars = Math.min(totalChars * 0.65, 160);
+      const stepChars = Math.max(2, Math.min(8, Math.ceil(totalTierChars / Math.max(24, buildBudgetChars))));
+      const advanceCount = charDelta * stepChars;
+
+      // Launch 1..3 readable rising glowing code fragments toward the active tier (or morphing wave tier!)
+      const launches = Math.min(3, Math.max(1, Math.ceil(advanceCount / 2)));
+      const perLaunchReveal = Math.max(1, Math.ceil(advanceCount / launches));
+
+      for (let l = 0; l < launches; l++) {
+        const isBuilt = lyricTreeRuntime.nextCursorGlobal >= totalTierChars;
+        let targetTierIdx = 0;
+        let charOffset = 0;
+
+        if (!isBuilt) {
+          const loc = locateGlobalTierSlot(lyricTreeRuntime.nextCursorGlobal);
+          targetTierIdx = loc.tierIdx;
+          charOffset = loc.charOffset;
+          lyricTreeRuntime.nextCursorGlobal = Math.min(totalTierChars, lyricTreeRuntime.nextCursorGlobal + perLaunchReveal);
+        } else {
+          // Once pine is built, aim rising fragments at the tiers currently morphing with the NEW active verse!
+          const pendingIdx = lyricTreeRuntime.tiers.findIndex((tObj, idx) =>
+            (lyricTreeRuntime.tierMorphIdx[idx] || 0) < ((lyricTreeRuntime.targetTiers[idx] && lyricTreeRuntime.targetTiers[idx].charLen) || 0)
+          );
+          targetTierIdx = pendingIdx !== -1
+            ? pendingIdx
+            : ((curLine + l + Math.floor(typedChars / 4)) % LYRIC_TIER_COUNT);
+          const tLen = (lyricTreeRuntime.tiers[targetTierIdx] && lyricTreeRuntime.tiers[targetTierIdx].charLen) || 1;
+          charOffset = (lyricTreeRuntime.tierMorphIdx[targetTierIdx] || Math.floor(Math.random() * tLen)) % tLen;
+        }
+
+        const tier = lyricTreeRuntime.tiers[targetTierIdx];
+        const tgtTier = lyricTreeRuntime.targetTiers[targetTierIdx] || tier;
+        const uNorm = tier && tier.charLen > 1 ? ((charOffset / (tier.charLen - 1)) * 2 - 1) : 0;
+        const label = l === 0
+          ? (cursorInfo.lastFragment || cursorInfo.lastVisibleChar || '✦')
+          : ((tgtTier && tgtTier.chars[charOffset] && tgtTier.chars[charOffset].ch) || '✦');
 
         lyricTreeRuntime.flying.push({
-          ch: chosenChar,
-          slotIdx,
-          startX: cursorInfo.cursorX + (k === 0 ? 0 : (Math.random() - 0.5) * 26),
+          label: label.length > 4 ? label.slice(-3) : label,
+          tierIdx: targetTierIdx,
+          uNorm,
+          revealGain: isBuilt ? 0 : perLaunchReveal,
+          morphGain: isBuilt ? 6 : 3,
+          startX: cursorInfo.cursorX + (l === 0 ? 0 : (Math.random() - 0.5) * 24),
           startY: cursorInfo.cursorY,
-          ctrlOffsetX: (Math.random() - 0.5) * W * 0.48,
+          ctrlOffsetX: (Math.random() - 0.5) * W * 0.44,
           progress: 0,
-          speed: 1.25 + Math.random() * 0.45,
-          textColor: cursorInfo.lastVisibleColor || '#fde047',
-          isHero: k === 0
+          speed: 1.45 + Math.random() * 0.45,
+          color: cursorInfo.lastVisibleColor || '#fef08a',
+          isHero: l === 0
         });
       }
-      if (lyricTreeRuntime.flying.length > 72) {
-        const dropped = lyricTreeRuntime.flying.splice(0, lyricTreeRuntime.flying.length - 72);
-        dropped.forEach((f) => {
-          lyricTreeRuntime.slotFilled[f.slotIdx] = true;
-          lyricTreeRuntime.slotChars[f.slotIdx] = f.ch;
-          lyricTreeRuntime.slotColors[f.slotIdx] = f.textColor;
+
+      if (lyricTreeRuntime.flying.length > 48) {
+        const dropped = lyricTreeRuntime.flying.splice(0, lyricTreeRuntime.flying.length - 48);
+        dropped.forEach((fl) => {
+          const tObj = lyricTreeRuntime.tiers[fl.tierIdx];
+          if (tObj && fl.revealGain > 0) {
+            lyricTreeRuntime.tierReveal[fl.tierIdx] = Math.min(tObj.charLen, lyricTreeRuntime.tierReveal[fl.tierIdx] + fl.revealGain);
+          }
+          morphTierCharacters(fl.tierIdx, fl.morphGain || 4);
+          lyricTreeRuntime.tierPulse[fl.tierIdx] = 0.85;
         });
       }
     }
@@ -1310,222 +1746,426 @@
     lyricTreeRuntime.lastLine = curLine;
     lyricTreeRuntime.lastChar = curChar;
 
-    // Step flying letters & decay landing flashes
-    for (let i = 0; i < LYRIC_SLOT_COUNT; i++) {
-      if (lyricTreeRuntime.slotPulse[i] > 0) {
-        lyricTreeRuntime.slotPulse[i] = Math.max(0, lyricTreeRuntime.slotPulse[i] - dt * 1.8);
+    // Step flying fragments, decay tier & per-character pulses, and sweep upward morph cascade wave!
+    for (let k = 0; k < LYRIC_TIER_COUNT; k++) {
+      if (lyricTreeRuntime.tierPulse[k] > 0) {
+        lyricTreeRuntime.tierPulse[k] = Math.max(0, lyricTreeRuntime.tierPulse[k] - dt * 1.9);
+      }
+      const cPulses = lyricTreeRuntime.tierCharPulse[k];
+      if (cPulses) {
+        for (let c = 0; c < cPulses.length; c++) {
+          if (cPulses[c] > 0) cPulses[c] = Math.max(0, cPulses[c] - dt * 2.4);
+        }
       }
     }
+
+    // Continuous smooth upward morph cascade (Base T00 -> Tip T13) whenever lyrics advance!
+    if (dt > 0 && lyricTreeRuntime.morphWavePos < LYRIC_TIER_COUNT + 1) {
+      lyricTreeRuntime.morphWavePos += dt * 9.5;
+      const maxWaveTier = Math.min(LYRIC_TIER_COUNT - 1, Math.floor(lyricTreeRuntime.morphWavePos));
+      const charsPerStep = Math.max(1, Math.ceil(dt * 42));
+      for (let k = 0; k <= maxWaveTier; k++) {
+        if (lyricTreeRuntime.tierReveal[k] > 0) {
+          morphTierCharacters(k, charsPerStep);
+        } else if (lyricTreeRuntime.targetTiers[k]) {
+          // Unrevealed upper tiers snap silently to the newest lyrics so when they reveal they show fresh words!
+          lyricTreeRuntime.tiers[k] = cloneTierList([lyricTreeRuntime.targetTiers[k]])[0];
+          lyricTreeRuntime.tierMorphIdx[k] = lyricTreeRuntime.tiers[k].charLen;
+        }
+      }
+    }
+
     for (let i = lyricTreeRuntime.flying.length - 1; i >= 0; i--) {
       const fl = lyricTreeRuntime.flying[i];
       fl.progress += fl.speed * dt;
       if (fl.progress >= 1) {
-        lyricTreeRuntime.slotFilled[fl.slotIdx] = true;
-        lyricTreeRuntime.slotChars[fl.slotIdx] = fl.ch;
-        lyricTreeRuntime.slotColors[fl.slotIdx] = fl.textColor;
-        lyricTreeRuntime.slotPulse[fl.slotIdx] = 1.0;
+        const tObj = lyricTreeRuntime.tiers[fl.tierIdx];
+        if (tObj && fl.revealGain > 0) {
+          lyricTreeRuntime.tierReveal[fl.tierIdx] = Math.min(tObj.charLen, lyricTreeRuntime.tierReveal[fl.tierIdx] + fl.revealGain);
+        }
+        morphTierCharacters(fl.tierIdx, fl.morphGain || 5);
+        lyricTreeRuntime.tierPulse[fl.tierIdx] = 1.0;
         lyricTreeRuntime.flying.splice(i, 1);
       }
     }
 
-    // Count filled slots for ambient floor glow & star unlock
-    let filledCount = 0;
-    for (let i = 0; i < LYRIC_SLOT_COUNT; i++) {
-      if (lyricTreeRuntime.slotFilled[i]) filledCount++;
+    // Compute exact fill ratio & highest revealed tier so the REAL 3D PINE grows upward base -> apex!
+    let revealedTotal = 0;
+    let highestRevealedH = 0.08;
+    for (let k = 0; k < lyricTreeRuntime.tiers.length; k++) {
+      const rev = lyricTreeRuntime.tierReveal[k];
+      revealedTotal += rev;
+      if (rev > 0) {
+        highestRevealedH = Math.max(highestRevealedH, lyricTreeRuntime.tiers[k].h + 0.09);
+      }
     }
-    const fillRatio = filledCount / LYRIC_SLOT_COUNT;
+    const fillRatio = Math.min(1, revealedTotal / totalTierChars);
+    const targetTreeHeight = state.isFinished
+      ? 1.0
+      : Math.min(1.0, Math.max(0.14, highestRevealedH, fillRatio * 1.05));
+    // Smooth organic upward pine growth
+    lyricTreeRuntime.builtHeight += (targetTreeHeight - lyricTreeRuntime.builtHeight) * Math.min(1, dt * 5.2 + (dt === 0 ? 0 : 0.02));
+    if (state.isFinished) lyricTreeRuntime.builtHeight = 1.0;
+    const growEase = easeOutCubic(Math.min(1, lyricTreeRuntime.builtHeight));
+    const maxVisibleH = Math.min(1.01, lyricTreeRuntime.builtHeight * 1.02);
 
-    // 5. Floor shadow + warm Christmas emerald/gold reflection under the 3D lyric pine
-    ctx.save();
-    const glowW = treeW * (0.45 + 0.55 * Math.max(0.25, fillRatio));
-    const shadowG = ctx.createRadialGradient(cx, treeBaseY + 8 * sf, 4, cx, treeBaseY + 8 * sf, Math.max(14, glowW * 0.8));
-    shadowG.addColorStop(0, 'rgba(2, 12, 16, 0.78)');
-    shadowG.addColorStop(0.6, 'rgba(4, 20, 24, 0.34)');
-    shadowG.addColorStop(1, 'transparent');
-    ctx.fillStyle = shadowG;
-    ctx.beginPath();
-    ctx.ellipse(cx, treeBaseY + 8 * sf, Math.max(14, glowW * 0.8), Math.max(5, glowW * 0.16), 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const warmFloor = ctx.createRadialGradient(cx, treeBaseY + 4 * sf, 6, cx, treeBaseY + 4 * sf, Math.max(18, glowW * 1.1));
-    warmFloor.addColorStop(0, 'rgba(74, 222, 128, ' + (0.18 * fillRatio + b * 0.08).toFixed(3) + ')');
-    warmFloor.addColorStop(0.45, 'rgba(250, 204, 21, ' + (0.16 * fillRatio + b * 0.08).toFixed(3) + ')');
-    warmFloor.addColorStop(1, 'transparent');
-    ctx.fillStyle = warmFloor;
-    ctx.beginPath();
-    ctx.ellipse(cx, treeBaseY + 4 * sf, Math.max(18, glowW * 1.1), Math.max(6, glowW * 0.22), 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // 6. 3D Cone Projection matching our festive pine motion!
+    // 4. FULL REAL 3D CHRISTMAS PINE BODY (Trunk + Spiky Volumetric Boughs + Spiral Fairy Lights + Baubles!)
     const fov = 3.4;
-    const projectSlot = (slot) => {
-      const a = slot.theta + angle;
-      const x3 = Math.cos(a) * slot.r;
-      const z3 = Math.sin(a) * slot.r;
+    const project = (r, theta, h) => {
+      const a = theta + angle;
+      const x3 = Math.cos(a) * r;
+      const z3 = Math.sin(a) * r;
       const persp = fov / (fov - z3 * 0.62);
       const sx = cx + x3 * (treeW * 0.5) * persp;
-      const sy = treeBaseY - slot.h * treeH + z3 * (treeW * 0.09) * (1 - slot.h * 0.62);
-      return { sx, sy, z: z3, persp };
+      const sy = treeBaseY - h * treeH + z3 * (treeW * 0.088) * (1 - h * 0.62);
+      return { sx, sy, x3, z: z3, persp };
     };
 
-    // Subtle translucent evergreen core mist so the 3D letter pine silhouette reads vividly
-    if (fillRatio > 0.05) {
-      const topH = Math.min(0.96, 0.15 + fillRatio * 0.85);
-      const coreGrad = ctx.createLinearGradient(cx, treeBaseY - topH * treeH, cx, treeBaseY);
-      coreGrad.addColorStop(0, 'rgba(12, 74, 42, 0.10)');
-      coreGrad.addColorStop(0.5, 'rgba(6, 48, 28, 0.28)');
-      coreGrad.addColorStop(1, 'rgba(4, 28, 18, 0.36)');
-      ctx.save();
-      ctx.fillStyle = coreGrad;
-      ctx.beginPath();
-      ctx.moveTo(cx, treeBaseY - topH * treeH);
-      ctx.lineTo(cx + treeW * 0.42, treeBaseY - treeH * 0.02);
-      ctx.lineTo(cx - treeW * 0.42, treeBaseY - treeH * 0.02);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+    const backItems = [];
+    const frontItems = [];
+
+    for (let i = 0; i < TREE_BOUGHS.length; i++) {
+      const bg = TREE_BOUGHS[i];
+      if (bg.h > maxVisibleH) continue;
+      const localAge = Math.min(1, (maxVisibleH - bg.h) / 0.16);
+      const sc = easeOutCubic(localAge);
+      const pr = project(bg.r * (0.38 + 0.62 * sc), bg.theta, bg.h);
+      const normX = Math.abs(pr.x3) / Math.max(0.08, bg.r);
+      const isFrontCenter = pr.z > 0.15 && normX < 0.48;
+      const item = {
+        type: 'bough',
+        z: pr.z,
+        x3: pr.x3,
+        sx: pr.sx,
+        sy: pr.sy,
+        h: bg.h,
+        isFrontCenter,
+        scale: bg.scale * (treeW / 205) * pr.persp * sc,
+        tilt: bg.droop * (isFrontCenter ? 0.35 : 0.85),
+        shadeBias: bg.shadeBias,
+        depthLight: (pr.z + 1) * 0.5
+      };
+      if (pr.z < 0) backItems.push(item);
+      else frontItems.push(item);
     }
 
-    // 7. Project & depth-sort all landed 3D lyric letters back-to-front
-    const projectedSlots = [];
-    for (let i = 0; i < LYRIC_SLOT_COUNT; i++) {
-      if (!lyricTreeRuntime.slotFilled[i]) continue;
-      const sl = LYRIC_TREE_SLOTS[i];
-      const pr = projectSlot(sl);
-      projectedSlots.push({
-        idx: i,
-        slot: sl,
+    // Glossy baubles frame the pine silhouette & flanks cleanly without blocking front code text!
+    for (let i = 0; i < TREE_ORNAMENTS.length; i++) {
+      const orn = TREE_ORNAMENTS[i];
+      if (orn.h > maxVisibleH - 0.015) continue;
+      const localAge = Math.min(1, (maxVisibleH - orn.h) / 0.14);
+      const sc = easeOutBack(localAge);
+      const pr = project(orn.r * 1.02, orn.theta, orn.h);
+      if (pr.z < -0.32) continue;
+      const normX = Math.abs(pr.x3) / Math.max(0.08, orn.r);
+      // Keep central reading band clear on front face so stacked syntax code stays crisp!
+      if (pr.z > 0.25 && normX < 0.56) continue;
+      const item = {
+        type: 'ornament',
+        z: pr.z + 0.08,
+        sx: pr.sx,
+        sy: pr.sy + orn.radius * treeW * 0.25,
+        rad: Math.max(2.4, orn.radius * treeW * 0.52 * pr.persp * sc),
+        colorType: orn.colorType,
+        depthLight: (pr.z + 1) * 0.5
+      };
+      if (pr.z < 0) backItems.push(item);
+      else frontItems.push(item);
+    }
+
+    backItems.sort((a, bItem) => a.z - bItem.z);
+    frontItems.sort((a, bItem) => a.z - bItem.z);
+
+    const drawBoughItem = (item) => {
+      if (sprites && ctx.drawImage) {
+        let vIdx = 0;
+        if (item.depthLight > 0.62) {
+          vIdx = item.shadeBias > 0.66 ? 3 : 2;
+        } else if (item.depthLight > 0.34) {
+          vIdx = 1;
+        }
+        const sp = item.isFrontCenter ? sprites.front[vIdx] : sprites.side[vIdx];
+        const dw = sp.width * item.scale;
+        const dh = sp.height * item.scale;
+        ctx.save();
+        ctx.translate(item.sx, item.sy);
+        if (item.isFrontCenter) {
+          ctx.rotate((item.x3 || 0) * 0.25);
+          ctx.drawImage(sp, -dw * 0.5, -dh * 0.45, dw, dh);
+        } else {
+          const flipX = item.x3 < 0 ? -1 : 1;
+          ctx.scale(flipX, 1);
+          ctx.rotate(item.tilt);
+          ctx.drawImage(sp, -dw * 0.52, -dh * 0.48, dw, dh);
+        }
+        ctx.restore();
+      } else {
+        const rad = Math.max(4, item.scale * 26);
+        ctx.fillStyle = item.depthLight > 0.5 ? '#1b5e36' : '#0b301c';
+        ctx.beginPath();
+        ctx.ellipse(item.sx, item.sy, rad * 1.15, rad * 0.58, item.tilt || 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+
+    // 5a. Back pine boughs & edge baubles
+    for (let i = 0; i < backItems.length; i++) {
+      const it = backItems[i];
+      if (it.type === 'bough') drawBoughItem(it);
+      else drawGlassBauble(ctx, it.sx, it.sy, it.rad, it.colorType, it.depthLight);
+    }
+
+    // 5b. Woody Trunk + Dense Sculpted Dark Spruce Interior Core
+    const topCoreH = Math.min(0.97, maxVisibleH);
+    const coreTopY = treeBaseY - topCoreH * treeH;
+    const coreBotW = treeW * 0.35 * Math.min(1, growEase * 1.35);
+    const coreTopW = treeW * 0.35 * Math.pow(1 - topCoreH * 0.94, 0.9);
+
+    const trunkW = treeW * 0.105;
+    const trunkH = treeH * 0.105;
+    const trunkGrad = ctx.createLinearGradient(cx - trunkW / 2, treeBaseY, cx + trunkW / 2, treeBaseY);
+    trunkGrad.addColorStop(0, '#271409');
+    trunkGrad.addColorStop(0.5, '#5b3117');
+    trunkGrad.addColorStop(1, '#211007');
+    ctx.fillStyle = trunkGrad;
+    ctx.fillRect(cx - trunkW / 2, treeBaseY - trunkH * 0.72, trunkW, trunkH * 0.92);
+
+    const coreGrad = ctx.createLinearGradient(cx - coreBotW, coreTopY, cx + coreBotW, treeBaseY);
+    coreGrad.addColorStop(0, '#04160d');
+    coreGrad.addColorStop(0.5, '#092c1a');
+    coreGrad.addColorStop(1, '#03130b');
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx - coreTopW, coreTopY);
+    ctx.lineTo(cx + coreTopW, coreTopY);
+    ctx.lineTo(cx + coreBotW, treeBaseY - treeH * 0.03);
+    ctx.lineTo(cx - coreBotW, treeBaseY - treeH * 0.03);
+    ctx.closePath();
+    ctx.fill();
+
+    // 5c. Front Pine Boughs + Perimeter Glossy Glass Baubles
+    for (let i = 0; i < frontItems.length; i++) {
+      const it = frontItems[i];
+      if (it.type === 'bough') drawBoughItem(it);
+      else drawGlassBauble(ctx, it.sx, it.sy, it.rad, it.colorType, it.depthLight);
+    }
+
+    // 5d. Continuous 3D Golden Fairy-Light Garland spiraling up to maxVisibleH
+    const visibleLights = [];
+    for (let i = 0; i < TREE_GARLAND.length; i++) {
+      const lt = TREE_GARLAND[i];
+      if (lt.h > maxVisibleH) break;
+      const localAge = Math.min(1, (maxVisibleH - lt.h) / 0.10);
+      const sc = easeOutCubic(localAge);
+      const pr = project(lt.r, lt.theta, lt.h);
+      visibleLights.push({
         sx: pr.sx,
         sy: pr.sy,
         z: pr.z,
         persp: pr.persp,
-        ch: lyricTreeRuntime.slotChars[i] || '✦',
-        textColor: lyricTreeRuntime.slotColors[i],
-        pulse: lyricTreeRuntime.slotPulse[i]
+        sc,
+        phase: lt.phase,
+        warmth: lt.warmth
       });
     }
-    projectedSlots.sort((a, bItem) => a.z - bItem.z);
 
-    // Draw subtle glowing golden spiral garland wire behind front letters
-    if (projectedSlots.length > 6) {
+    if (visibleLights.length > 1) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(253, 224, 110, ' + (0.16 + b * 0.10).toFixed(3) + ')';
-      ctx.lineWidth = Math.max(0.8, 1.3 * sf);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(253, 224, 110, ' + (0.28 + b * 0.14).toFixed(3) + ')';
+      ctx.shadowColor = 'rgba(250, 204, 21, 0.85)';
+      ctx.shadowBlur = 10 * sf;
+      ctx.lineWidth = Math.max(1.2, 2.0 * sf);
+      let drawingArc = false;
       ctx.beginPath();
-      let pen = false;
-      for (let i = 0; i < LYRIC_SLOT_COUNT; i++) {
-        if (!lyricTreeRuntime.slotFilled[i]) { pen = false; continue; }
-        const pr = projectSlot(LYRIC_TREE_SLOTS[i]);
-        if (pr.z >= 0) {
-          if (!pen) { ctx.moveTo(pr.sx, pr.sy); pen = true; }
-          else ctx.lineTo(pr.sx, pr.sy);
+      for (let i = 0; i < visibleLights.length; i++) {
+        const pt = visibleLights[i];
+        if (pt.z >= -0.06) {
+          if (!drawingArc) { ctx.moveTo(pt.sx, pt.sy); drawingArc = true; }
+          else ctx.lineTo(pt.sx, pt.sy);
         } else {
-          pen = false;
+          drawingArc = false;
         }
       }
       ctx.stroke();
       ctx.restore();
+
+      ctx.save();
+      for (let i = 0; i < visibleLights.length; i++) {
+        const pt = visibleLights[i];
+        if (pt.z < -0.10) continue;
+        const depthFade = pt.z < 0.05 ? Math.max(0.2, (pt.z + 0.10) / 0.15) : 1;
+        const twinkle = 0.65 + 0.35 * Math.sin(tSec * 4.2 + pt.phase);
+        const rr = (1.5 + pt.warmth * 1.25) * sf * pt.persp * pt.sc * (1 + b * 0.24);
+        const halo = ctx.createRadialGradient(pt.sx, pt.sy, 0, pt.sx, pt.sy, rr * 3.8);
+        halo.addColorStop(0, '#ffffff');
+        halo.addColorStop(0.26, '#fef08a');
+        halo.addColorStop(0.58, pt.warmth > 0.35 ? 'rgba(250, 204, 21, 0.50)' : 'rgba(251, 146, 60, 0.42)');
+        halo.addColorStop(1, 'transparent');
+        ctx.globalAlpha = Math.min(1, twinkle * pt.sc * depthFade * 0.88);
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(pt.sx, pt.sy, rr * 3.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
-    // Render each 3D lyric character with Christmas palette + real text/syntax colors!
+    // 6. 14 PYRAMIDAL STACKED 3D-CURVED CODE & LYRIC TIERS (BASE -> TIP, ZERO CLUMPING!)
+    const tierSpacingPx = (treeH * 0.835) / Math.max(1, LYRIC_TIER_COUNT - 1);
+    const tierTargetPos = (tierIdx, uNorm) => {
+      const tObj = lyricTreeRuntime.tiers[tierIdx] || LYRIC_TIER_GEOM[0];
+      const baseYPos = treeBaseY - tObj.h * treeH;
+      const maxSpanW = treeW * tObj.coneR * 0.86;
+      const swayX = Math.sin(tSec * 1.05 + tObj.phase) * 2.2 * sf * tObj.coneR;
+      const curveY = (1 - uNorm * uNorm) * treeW * 0.036 * tObj.coneR;
+      return {
+        sx: cx + uNorm * (maxSpanW * 0.5) + swayX,
+        sy: baseYPos + curveY
+      };
+    };
+
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (let i = 0; i < projectedSlots.length; i++) {
-      const it = projectedSlots[i];
-      const depth = (it.z + 1) * 0.5; // 0 = far back, 1 = front
-      const twinkle = 0.72 + 0.28 * Math.sin(tSec * 4.0 + it.slot.phase);
-      const pulseBoost = 1 + it.pulse * 0.55;
-      const role = it.slot.role;
-      const baseFontPx = (9.5 + (1 - it.slot.h * 0.32) * 5.2) * sf * it.persp * pulseBoost * (1 + b * 0.08);
-      const isSpecial = role === 'red-ornament' || role === 'gold-light';
+    for (let k = 0; k < lyricTreeRuntime.tiers.length; k++) {
+      const tier = lyricTreeRuntime.tiers[k];
+      const revCount = lyricTreeRuntime.tierReveal[k];
+      if (revCount <= 0 || tier.charLen <= 0) continue;
 
-      let fillCol;
-      let glowCol = 'rgba(34, 197, 94, 0.75)';
-      if (it.pulse > 0.35 && it.textColor) {
-        fillCol = it.textColor;
-        glowCol = '#fef08a';
-      } else if (role === 'gold-light') {
-        fillCol = depth > 0.45 ? '#fef08a' : '#ca8a04';
-        glowCol = 'rgba(250, 204, 21, 0.92)';
-      } else if (role === 'red-ornament') {
-        fillCol = depth > 0.45 ? '#ff3b5c' : '#991b1b';
-        glowCol = 'rgba(255, 59, 92, 0.88)';
-      } else if (role === 'text-color' && it.textColor) {
-        fillCol = it.textColor;
-        glowCol = it.textColor;
-      } else if (role === 'pine-bright') {
-        fillCol = depth > 0.55 ? '#4ade80' : (depth > 0.3 ? '#22c55e' : '#14532d');
-      } else {
-        fillCol = depth > 0.55 ? '#22c55e' : (depth > 0.3 ? '#15803d' : '#0b3b20');
-      }
+      const pulse = lyricTreeRuntime.tierPulse[k];
+      const baseTierY = treeBaseY - tier.h * treeH;
+      const maxTierW = Math.max(18, treeW * tier.coneR * 0.86);
+      const rawFontPx = Math.max(7.2, Math.min(13.2, tierSpacingPx * (0.48 - tier.frac * 0.09)));
 
-      ctx.font = (isSpecial || it.pulse > 0.2 ? '700 ' : '600 ') + Math.max(7, Math.round(baseFontPx)) + 'px ' + fontFamily;
-      ctx.globalAlpha = Math.min(1, (0.28 + depth * 0.72) * (role === 'gold-light' ? twinkle : 1));
-      ctx.fillStyle = fillCol;
-      if (depth > 0.52 || isSpecial || it.pulse > 0.15) {
-        ctx.shadowColor = glowCol;
-        ctx.shadowBlur = (isSpecial || it.pulse > 0.2 ? 12 : 6) * sf;
-      } else {
+      // Measure full tier string to fit strictly inside the pine cone width without overflow or clumping
+      ctx.font = '700 ' + rawFontPx.toFixed(1) + 'px ' + fontFamily;
+      const measuredFullW = Math.max(1, ctx.measureText(tier.text).width);
+      const fitScale = measuredFullW > maxTierW ? (maxTierW / measuredFullW) : 1;
+      const fontPx = Math.max(6.4, rawFontPx * fitScale * (1 + pulse * 0.08 + b * 0.04));
+      const actualW = Math.min(maxTierW, measuredFullW * fitScale);
+      const stepX = tier.charLen > 1 ? (actualW / tier.charLen) : actualW;
+      const swayX = Math.sin(tSec * 1.05 + tier.phase) * 2.2 * sf * tier.coneR;
+
+      // Subtle feathered dark-emerald velvet shadow behind the text row so syntax colors read sharply over foliage!
+      const bandGrad = ctx.createRadialGradient(
+        cx + swayX,
+        baseTierY + treeW * 0.02 * tier.coneR,
+        4,
+        cx + swayX,
+        baseTierY + treeW * 0.02 * tier.coneR,
+        Math.max(18, actualW * 0.62)
+      );
+      bandGrad.addColorStop(0, 'rgba(2, 20, 12, 0.58)');
+      bandGrad.addColorStop(0.72, 'rgba(3, 24, 15, 0.28)');
+      bandGrad.addColorStop(1, 'transparent');
+      ctx.fillStyle = bandGrad;
+      ctx.beginPath();
+      ctx.ellipse(
+        cx + swayX,
+        baseTierY + treeW * 0.02 * tier.coneR,
+        Math.max(16, actualW * 0.60),
+        Math.max(6, fontPx * 0.82),
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+
+      ctx.font = '700 ' + fontPx.toFixed(1) + 'px ' + fontFamily;
+      const startLeft = cx - actualW * 0.5 + stepX * 0.5 + swayX;
+
+      const cPulses = lyricTreeRuntime.tierCharPulse[k];
+      for (let c = 0; c < revCount; c++) {
+        const chObj = tier.chars[c];
+        if (!chObj || chObj.ch === ' ') continue;
+        const uNorm = tier.charLen > 1 ? ((c / (tier.charLen - 1)) * 2 - 1) : 0;
+        const edgeDepth = Math.max(0.55, 1 - uNorm * uNorm * 0.38);
+        const charX = startLeft + c * stepX;
+        const cPulse = Math.max(pulse * 0.6, (cPulses && cPulses[c]) || 0);
+        // Subtle 3D cylindrical smile curve wrapping around the pine cone (+ gentle pop on freshly morphed letters!)
+        const charY = baseTierY + (1 - uNorm * uNorm) * treeW * 0.036 * tier.coneR - cPulse * 2.2 * sf;
+
+        // Crisp dark outline pass for razor-sharp readability over golden lights
+        ctx.globalAlpha = edgeDepth * 0.92;
+        ctx.fillStyle = 'rgba(2, 14, 10, 0.92)';
         ctx.shadowBlur = 0;
+        ctx.fillText(chObj.ch, charX + 0.8, charY + 1.1);
+
+        // Luminous syntax + Christmas colored character (flashes warm golden-white when freshly changed!)
+        ctx.globalAlpha = Math.min(1, edgeDepth * (0.94 + cPulse * 0.06));
+        ctx.fillStyle = cPulse > 0.38 ? '#fef9c3' : chObj.color;
+        ctx.shadowColor = cPulse > 0.18 ? '#fef08a' : chObj.color;
+        ctx.shadowBlur = (cPulse > 0.18 ? 13 : 6) * sf;
+        ctx.fillText(chObj.ch, charX, charY);
       }
-      ctx.fillText(it.ch, it.sx, it.sy);
     }
     ctx.restore();
 
-    // 8. Draw ACTIVE RISING LETTERS flying from the bottom code line up into the 3D pine!
+    // 7. Draw ACTIVE RISING CODE/LYRIC FRAGMENTS arcing up from the floating bottom code line into the pine!
     if (lyricTreeRuntime.flying.length > 0) {
       ctx.save();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       for (let i = 0; i < lyricTreeRuntime.flying.length; i++) {
         const fl = lyricTreeRuntime.flying[i];
-        const target = projectSlot(LYRIC_TREE_SLOTS[fl.slotIdx]);
+        const target = tierTargetPos(fl.tierIdx, fl.uNorm);
         const u = easeOutCubic(fl.progress);
         const inv = 1 - u;
 
-        // Quadratic Bézier + subtle swirling ascent
-        const ctrlX = (fl.startX + target.sx) * 0.5 + fl.ctrlOffsetX * (1 - u * 0.5);
-        const ctrlY = (fl.startY + target.sy) * 0.5 - H * 0.08;
+        const ctrlX = (fl.startX + target.sx) * 0.5 + fl.ctrlOffsetX * (1 - u * 0.55);
+        const ctrlY = (fl.startY + target.sy) * 0.5 - H * 0.075;
         const fx = inv * inv * fl.startX + 2 * inv * u * ctrlX + u * u * target.sx;
         const fy = inv * inv * fl.startY + 2 * inv * u * ctrlY + u * u * target.sy;
 
-        // Luminous rising trail dot slightly behind the flying letter
-        const uPrev = Math.max(0, u - 0.10);
+        // Glowing golden-emerald comet trail behind rising code fragment
+        const uPrev = Math.max(0, u - 0.12);
         const invP = 1 - uPrev;
         const px = invP * invP * fl.startX + 2 * invP * uPrev * ctrlX + uPrev * uPrev * target.sx;
         const py = invP * invP * fl.startY + 2 * invP * uPrev * ctrlY + uPrev * uPrev * target.sy;
 
-        ctx.strokeStyle = fl.isHero ? (fl.textColor || '#fef08a') : 'rgba(74, 222, 128, 0.55)';
-        ctx.lineWidth = Math.max(1.2, (fl.isHero ? 2.4 : 1.5) * sf);
-        ctx.globalAlpha = (1 - u * 0.35) * 0.65;
+        ctx.strokeStyle = fl.isHero ? (fl.color || '#fef08a') : 'rgba(74, 222, 128, 0.65)';
+        ctx.lineWidth = Math.max(1.3, (fl.isHero ? 2.5 : 1.6) * sf);
+        ctx.globalAlpha = (1 - u * 0.35) * 0.72;
         ctx.beginPath();
         ctx.moveTo(px, py);
         ctx.lineTo(fx, fy);
         ctx.stroke();
 
-        const fSize = Math.round((fl.isHero ? 16.5 : 13.0) * sf * (1.15 - u * 0.25));
-        ctx.font = '700 ' + fSize + 'px ' + fontFamily;
-        ctx.globalAlpha = Math.min(1, 0.85 + 0.15 * (1 - u));
-        ctx.fillStyle = fl.isHero ? (fl.textColor || '#fef08a') : '#86efac';
+        const fSize = Math.round((fl.isHero ? 14.5 : 11.5) * sf * (1.12 - u * 0.22));
+        ctx.font = '700 ' + Math.max(8, fSize) + 'px ' + fontFamily;
+        ctx.globalAlpha = Math.min(1, 0.88 + 0.12 * (1 - u));
+        ctx.fillStyle = fl.isHero ? (fl.color || '#fef08a') : '#86efac';
         ctx.shadowColor = fl.isHero ? '#fef08a' : '#22c55e';
-        ctx.shadowBlur = 14 * sf;
-        ctx.fillText(fl.ch, fx, fy);
+        ctx.shadowBlur = 13 * sf;
+        ctx.fillText(fl.label, fx, fy);
       }
       ctx.restore();
     }
 
-    // 9. Crowning Beveled 3D Golden Star at the Apex once letters reach the upper tiers!
-    const starGate = Math.max(fillRatio, buildProg * 0.5);
-    if (starGate > 0.58) {
-      const starAge = Math.min(1, (starGate - 0.58) / 0.32);
+    // 8. Warm Golden Apex Crown Glow + 10-Facet Beveled Rotating 3D Golden Star!
+    const starGate = Math.max(lyricTreeRuntime.builtHeight, fillRatio);
+    if (starGate > 0.72) {
+      const starAge = Math.min(1, (starGate - 0.72) / 0.28);
       const starEase = easeOutCubic(starAge);
-      const starPop = easeOutBack(starAge) * (1 + b * 0.14);
+      const starPop = easeOutBack(starAge) * (1 + b * 0.13);
       const apexY = treeBaseY - treeH;
+
+      ctx.save();
+      const crownGlow = ctx.createRadialGradient(cx, apexY + 8 * sf, 2, cx, apexY + 8 * sf, 28 * sf);
+      crownGlow.addColorStop(0, 'rgba(251, 191, 36, ' + (0.65 * starEase).toFixed(3) + ')');
+      crownGlow.addColorStop(0.55, 'rgba(217, 119, 6, ' + (0.25 * starEase).toFixed(3) + ')');
+      crownGlow.addColorStop(1, 'transparent');
+      ctx.fillStyle = crownGlow;
+      ctx.beginPath();
+      ctx.arc(cx, apexY + 8 * sf, 28 * sf, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
       const starR = 22 * sf * starPop;
       const starYaw = Math.sin(tSec * 1.6) * 0.55;
-      drawBeveledGoldenStar(ctx, cx, apexY - 10 * sf, starR, starR * 0.42, starYaw, starEase);
+      drawBeveledGoldenStar(ctx, cx, apexY - 8 * sf, starR, starR * 0.42, starYaw, starEase);
     }
   }
 
@@ -1786,6 +2426,7 @@
       'snow-globe': '❄️ Bola de Nieve 3D'
     },
     buildMultipliedLyricSlots,
+    buildPyramidalCodeTiers,
     resetLyricTreeRuntime,
     drawFestiveScene,
     renderLiveFestiveCanvas,

@@ -6,9 +6,9 @@
   // --- YOUTUBE URL PARSER ---
   function extractYouTubeId(url) {
     if (!url) return null;
-    const clean = url.trim();
+    const clean = String(url).trim();
     const patterns = [
-      /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{11})/,
+      /(?:(?:www\.|m\.|music\.)?youtube\.com\/watch\?(?:[^#]*&)?v=|youtu\.be\/|(?:www\.|m\.)?youtube(?:-nocookie)?\.com\/(?:embed|shorts|live|v)\/)([A-Za-z0-9_-]{11})/,
       /^([A-Za-z0-9_-]{11})$/
     ];
     for (const rx of patterns) {
@@ -25,6 +25,58 @@
     const mins = Math.floor(safe / 60);
     const rem = String(safe % 60).padStart(2, '0');
     return mins + ':' + rem;
+  }
+
+  function formatBytesShort(bytes) {
+    const b = Number(bytes) || 0;
+    if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + ' MB';
+    if (b >= 1024) return Math.round(b / 1024) + ' KB';
+    return b + ' B';
+  }
+
+  function setAudioLoadProgress(pct, text, visible) {
+    const d = CLS.dom || {};
+    if (!d.ytLoadProgressWrap) return;
+    if (visible === false) {
+      d.ytLoadProgressWrap.classList.add('hidden');
+      d.ytLoadProgressWrap.classList.remove('flex');
+      return;
+    }
+    d.ytLoadProgressWrap.classList.remove('hidden');
+    d.ytLoadProgressWrap.classList.add('flex');
+    const safePct = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+    if (d.ytLoadProgressBar) d.ytLoadProgressBar.style.width = safePct + '%';
+    if (d.ytLoadProgressPct) d.ytLoadProgressPct.textContent = safePct + '%';
+    if (d.ytLoadProgressText && text) d.ytLoadProgressText.textContent = text;
+  }
+
+  function updateAudioFullStatus(metaText) {
+    const d = CLS.dom || {};
+    if (d.audioLoadMeta && metaText !== undefined) {
+      d.audioLoadMeta.textContent = metaText;
+    }
+  }
+
+  function setLyricsSourceBadge(label, tone) {
+    const badge = CLS.dom && CLS.dom.lyricsSourceBadge;
+    if (!badge) return;
+    if (!label) {
+      badge.classList.add('hidden');
+      badge.textContent = '';
+      return;
+    }
+    badge.classList.remove('hidden');
+    badge.textContent = label;
+    badge.className = 'text-[10px] font-code px-2 py-0.5 rounded-full border truncate max-w-[190px] ';
+    if (tone === 'ok') {
+      badge.className += 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200';
+    } else if (tone === 'yt') {
+      badge.className += 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200';
+    } else if (tone === 'warn') {
+      badge.className += 'bg-amber-500/15 border-amber-400/40 text-amber-200';
+    } else {
+      badge.className += 'bg-indigo-500/15 border-indigo-400/35 text-indigo-200';
+    }
   }
 
   function setYtStatus(text, tone) {
@@ -51,7 +103,7 @@
     const safeDur = Math.max(5, Number(totalDurSec) || 30);
     state.audioDurationSec = safeDur;
 
-    const maxStart = Math.max(0, Math.floor((safeDur - 5) * 2) / 2);
+    const maxStart = Math.max(0, Math.floor((safeDur - 2) * 2) / 2);
     const maxEnd = Math.max(5, Math.ceil(safeDur * 2) / 2);
     if (d.audioStartRange) d.audioStartRange.max = String(maxStart);
     if (d.audioEndRange) d.audioEndRange.max = String(maxEnd);
@@ -61,9 +113,9 @@
       state.audioStartSec = 0;
       state.audioEndSec = almostFull;
       if (d.audioStartRange) d.audioStartRange.value = '0';
-      if (d.audioStartVal) d.audioStartVal.textContent = '0.0 s';
+      if (d.audioStartVal) d.audioStartVal.textContent = '0:00 (0s)';
       if (d.audioEndRange) d.audioEndRange.value = String(almostFull);
-      if (d.audioEndVal) d.audioEndVal.textContent = almostFull.toFixed(1) + ' s';
+      if (d.audioEndVal) d.audioEndVal.textContent = formatDurationShort(almostFull) + ' (' + Math.round(almostFull) + 's)';
     }
 
     if (typeof CLS.updateMinuteRangeInputs === 'function') {
@@ -106,9 +158,13 @@
     return String(rawTitle || '')
       .replace(/\.(mp3|wav|m4a|ogg|flac|aac|webm)$/i, '')
       .replace(/_/g, ' ')
+      .replace(/#\S+/g, '')
+      .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '')
       .replace(/\|.+$/g, '')
-      .replace(/\[[^\]]*(official|oficial|video|audio|lyrics|letra|hd|4k|visualizer|remaster|live|vivo|remix|version|versión|topic|mv|clip)[^\]]*\]/gi, '')
-      .replace(/\([^)]*(official|oficial|video|audio|lyrics|letra|hd|4k|visualizer|remaster|feat\.?|ft\.?|with|live|en vivo|remix|version|versión|radio edit|ac[uú]stic\w*|single|bonus|deluxe|explicit|clean)[^)]*\)/gi, '')
+      .replace(/\/\/.+$/g, '')
+      .replace(/\[[^\]]*(official|oficial|video|audio|lyrics|letra|hd|4k|hq|full|visualizer|remaster|live|vivo|remix|version|versión|topic|mv|clip|sub|español|prod\.?|20\d\d|19\d\d)[^\]]*\]/gi, '')
+      .replace(/\([^)]*(official|oficial|video|audio|lyrics|letra|hd|4k|hq|full|visualizer|remaster|feat\.?|ft\.?|with|live|en vivo|remix|version|versión|radio edit|ac[uú]stic\w*|single|bonus|deluxe|explicit|clean|sub\s*español|prod\.?|20\d\d|19\d\d)[^)]*\)/gi, '')
+      .replace(/\b(official\s+music\s+video|video\s+oficial|audio\s+oficial|letra\s+oficial|video\s+lyric|lyric\s+video|full\s+hd|4k\s+uhd|sub\s+español)\b/gi, '')
       .replace(/\s+(?:feat\.?|ft\.?|con|with)\s+.+$/i, '')
       .replace(/\s+[-–—]\s*(?:single|en vivo|live|remaster\w*|remix|audio|video oficial|official\b|letra|lyrics).*$/i, '')
       .replace(/\s+/g, ' ')
@@ -117,8 +173,9 @@
 
   function cleanArtistForLyrics(rawArtist) {
     const cleaned = String(rawArtist || '')
+      .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '')
       .replace(/\s*[-–—]\s*topic$/i, '')
-      .replace(/\b(vevo|official|oficial|music|records|channel|tv|hd)\b/gi, '')
+      .replace(/\b(vevo|official|oficial|music|records|channel|tv|hd|lyrics|letra|producciones|studio|estudios)\b/gi, '')
       .replace(/\s+/g, ' ')
       .trim();
     const primary = cleaned
@@ -405,6 +462,8 @@
     d.loadYtBtn.disabled = true;
     d.loadYtBtn.textContent = 'Cargando...';
     setYtStatus('Consultando...', 'loading');
+    setAudioLoadProgress(8, 'Consultando metadatos de YouTube...', true);
+    setLyricsSourceBadge('', '');
 
     state.ytSyncActive = false;
     state.ytCurrentTimeSec = 0;
@@ -416,7 +475,9 @@
     let trackTitle = '';
     let trackAuthor = '';
     let trackDuration = 0;
+    let audioSourceTag = '';
     let audioImported = false;
+    let downloadedBytes = 0;
 
     try {
       // 1. Fetch YouTube metadata
@@ -481,18 +542,48 @@
         d.artistInput && d.artistInput.value
       );
 
-      // 2. Try importing YouTube audio via local backend so it mixes into exported video
+      // 2. Import FULL YouTube audio via local backend with real streaming progress (0% -> 82%)
       if (canUseBackend) {
         setYtStatus('Descargando audio...', 'loading');
+        setAudioLoadProgress(16, 'Conectando al stream completo de YouTube...', true);
         try {
           const audioRes = await fetch('/api/yt-audio?url=' + encodeURIComponent(ytUrl));
           const ctype = (audioRes.headers.get('content-type') || '').toLowerCase();
+          audioSourceTag = audioRes.headers.get('x-audio-source') || 'youtube';
           if (audioRes.ok && !ctype.includes('application/json')) {
-            const blob = await audioRes.blob();
+            const headerLen = Number(audioRes.headers.get('content-length')) || 0;
+            const estLen = headerLen > 0 ? headerLen : Math.max(512 * 1024, (trackDuration || 180) * 16500);
+            let blob = null;
+
+            if (audioRes.body && typeof audioRes.body.getReader === 'function') {
+              const reader = audioRes.body.getReader();
+              const chunks = [];
+              let received = 0;
+              while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                if (value && value.byteLength) {
+                  chunks.push(value);
+                  received += value.byteLength;
+                  const ratio = Math.min(0.98, received / Math.max(1, estLen));
+                  const pct = 18 + Math.round(ratio * 64);
+                  const sizeMsg = headerLen > 0
+                    ? `${formatBytesShort(received)} / ${formatBytesShort(headerLen)}`
+                    : formatBytesShort(received);
+                  setAudioLoadProgress(pct, `Descargando música completa (${sizeMsg})...`, true);
+                }
+              }
+              downloadedBytes = received;
+              blob = new Blob(chunks, { type: ctype || 'audio/mp4' });
+            } else {
+              blob = await audioRes.blob();
+              downloadedBytes = blob ? blob.size : 0;
+            }
+
             if (blob && blob.size > 0) {
               const blobUrl = URL.createObjectURL(blob);
               const label = '▶️ ' + (trackTitle || 'YouTube Audio');
-              await loadAudioUrlForPlaybackAndExport(blobUrl, label, true);
+              await loadAudioUrlForPlaybackAndExport(blobUrl, label, true, trackDuration > 0 ? trackDuration : undefined);
               state.isFullLocalTrack = true;
               state.ytSyncActive = false;
               audioImported = true;
@@ -503,7 +594,12 @@
               }
               if (d.ytIframe) d.ytIframe.removeAttribute('src');
 
-              // Update duration once <audio> metadata loads if yt-info didn't provide it
+              const updateMetaLabel = (durSec) => {
+                const durText = durSec > 0 ? formatDurationShort(durSec) : 'completa';
+                const sizePart = downloadedBytes > 0 ? (' • ' + formatBytesShort(downloadedBytes)) : '';
+                updateAudioFullStatus(`YouTube completo (${durText}${sizePart}) • ✅ Listo para exportar en video`);
+              };
+
               d.songAudio.addEventListener('loadedmetadata', function onYtMeta() {
                 d.songAudio.removeEventListener('loadedmetadata', onYtMeta);
                 if (d.songAudio.duration && isFinite(d.songAudio.duration)) {
@@ -512,13 +608,16 @@
                     d.ytDurationBadge.textContent = formatDurationShort(d.songAudio.duration);
                     d.ytDurationBadge.classList.remove('hidden');
                   }
+                  updateMetaLabel(d.songAudio.duration);
                 }
               });
 
               if (trackDuration > 0) {
                 applyAudioRangeBounds(trackDuration, true);
               }
-              setYtStatus('Audio importado', 'ok');
+              updateMetaLabel(trackDuration);
+              setYtStatus('Audio completo ✓', 'ok');
+              setAudioLoadProgress(84, 'Audio completo cargado • Buscando letra y subtítulos...', true);
             }
           }
         } catch (e) {
@@ -541,10 +640,16 @@
         if (trackDuration <= 0 && state.audioDurationSec <= 0) {
           applyAudioRangeBounds(180, true);
         }
-        setYtStatus('Modo iframe (pantalla)', 'warn');
+        if (d.audioName) d.audioName.textContent = '▶️ ' + (trackTitle || 'YouTube (iframe)');
+        updateAudioFullStatus(
+          (trackDuration > 0 ? ('YouTube ' + formatDurationShort(trackDuration) + ' • ') : 'YouTube • ') +
+          '⚠️ Modo iframe (para mezclar audio en video ejecuta el servidor local o sube MP3)'
+        );
+        setYtStatus('Modo iframe', 'warn');
+        setAudioLoadProgress(80, 'Reproductor YouTube listo • Buscando letra y subtítulos...', true);
       }
 
-      // 4. Auto-fetch & adapt synced lyrics for the full/selected duration
+      // 4. Auto-fetch & adapt synced lyrics (LRCLIB + YouTube Timed Captions + iTunes Canonical + Description + Lyrics.ovh)
       const parsedYtMeta = parseArtistAndTitle(
         rawInfoTitle || trackTitle || d.songTitleInput.value,
         rawInfoAuthor || trackAuthor || d.artistInput.value
@@ -564,37 +669,56 @@
           : 0);
 
       let foundLyricsKind = 'none';
-      if (cleanTitle || cleanArtist) {
-        const lyricsResult = await fetchBestLyricsForTrack(cleanArtist, cleanTitle, expectedDurationSec);
+      let foundLyricsSource = '';
+      if (cleanTitle || cleanArtist || canUseBackend) {
+        const lyricsResult = await fetchBestLyricsForTrack(cleanArtist, cleanTitle, expectedDurationSec, { ytUrl });
         if (lyricsResult && lyricsResult.syncedVerses && lyricsResult.syncedVerses.length > 0) {
           foundLyricsKind = 'synced';
+          foundLyricsSource = lyricsResult.source || 'lrclib';
           state.rawSyncedVerses = lyricsResult.syncedVerses.slice();
           const adapted = CLS.adaptLrcVersesForAudio(lyricsResult.syncedVerses, false, targetDur);
           state.syncedVerses = adapted;
           d.rawLyricsInput.value = adapted.map(v => v.text).join('\n');
+          if (foundLyricsSource === 'youtube-captions') {
+            setLyricsSourceBadge('🎬 Subtítulos YT (con tiempo)', 'yt');
+          } else {
+            setLyricsSourceBadge('✅ Letra LRC sincronizada', 'ok');
+          }
         } else if (lyricsResult && lyricsResult.plainLyrics) {
           foundLyricsKind = 'plain';
+          foundLyricsSource = lyricsResult.source || 'plain';
           state.rawSyncedVerses = [];
           const cleanLines = lyricsResult.plainLyrics
             .replace(/\r\n/g, '\n')
             .split('\n')
             .map(l => l.trim())
             .filter(l => l && !/^Paroles de la chanson/i.test(l))
-            .slice(0, 48);
+            .slice(0, 56);
           const joined = cleanLines.join('\n');
           d.rawLyricsInput.value = joined;
-          state.syncedVerses = CLS.buildEvenTimelineFromRawText(
+          const builder = CLS.buildSmartTimelineFromPlainText || CLS.buildEvenTimelineFromRawText;
+          state.syncedVerses = builder(
             joined,
             Math.max(8, targetDur - state.audioStartSec),
-            state.audioStartSec
+            state.audioStartSec,
+            state.audioAnalysis
+          );
+          setLyricsSourceBadge(
+            foundLyricsSource === 'youtube-description' ? '📝 Letra de descripción YT' : '📝 Letra auto-adaptada',
+            'info'
           );
         } else if (d.rawLyricsInput.value.trim()) {
           state.rawSyncedVerses = [];
-          state.syncedVerses = CLS.buildEvenTimelineFromRawText(
+          const builder = CLS.buildSmartTimelineFromPlainText || CLS.buildEvenTimelineFromRawText;
+          state.syncedVerses = builder(
             d.rawLyricsInput.value,
             Math.max(8, targetDur - state.audioStartSec),
-            state.audioStartSec
+            state.audioStartSec,
+            state.audioAnalysis
           );
+          setLyricsSourceBadge('⚠️ Sin letra en catálogo', 'warn');
+        } else {
+          setLyricsSourceBadge('⚠️ Sin letra en catálogo', 'warn');
         }
       }
 
@@ -608,22 +732,74 @@
         CLS.waveform.decodeAudioUrl(state.audioUrl);
       }
 
-      const lyricsMsg = foundLyricsKind === 'synced'
-        ? 'letra sincronizada (LRC) generada'
+      const finalStatusMsg = foundLyricsKind === 'synced'
+        ? (foundLyricsSource === 'youtube-captions'
+          ? '✅ Audio + Subtítulos sincronizados de YouTube listos'
+          : '✅ Audio completo + Letra sincronizada (LRC) listos')
         : foundLyricsKind === 'plain'
-          ? 'letra generada y adaptada'
-          : 'sin letra automática (pégala o pulsa 🔍 Buscar letra)';
+          ? '✅ Audio + Letra adaptada al ritmo listos'
+          : '✅ Audio listo (sin letra automática en catálogo — pégala o usa 🥁 Marcar en vivo)';
+      setAudioLoadProgress(100, finalStatusMsg, true);
+
+      const lyricsMsg = foundLyricsKind === 'synced'
+        ? (foundLyricsSource === 'youtube-captions' ? 'subtítulos sincronizados de YouTube' : 'letra sincronizada (LRC)')
+        : foundLyricsKind === 'plain'
+          ? 'letra automática adaptada'
+          : 'sin letra en catálogo (pégala o pulsa 🔍 Buscar letra)';
       CLS.showToast(
-        (audioImported ? '▶️ Audio de YouTube + ' : '▶️ YouTube iframe + ') + lyricsMsg
+        (audioImported ? '▶️ Audio completo de YouTube + ' : '▶️ YouTube iframe + ') + lyricsMsg
       );
     } finally {
       d.loadYtBtn.disabled = false;
-      d.loadYtBtn.textContent = prevBtnText || 'Importar';
+      d.loadYtBtn.textContent = prevBtnText || '▶️ Importar YT';
     }
   }
 
+  // Reusable streaming YouTube audio downloader with live progress bar updates
+  async function downloadYouTubeAudioBlobWithProgress(ytUrl, expectedDurationSec) {
+    const audioRes = await fetch('/api/yt-audio?url=' + encodeURIComponent(ytUrl));
+    const ctype = (audioRes.headers.get('content-type') || '').toLowerCase();
+    const source = audioRes.headers.get('x-audio-source') || 'youtube';
+    if (!audioRes.ok || ctype.includes('application/json')) return null;
+
+    const headerLen = Number(audioRes.headers.get('content-length')) || 0;
+    const estLen = headerLen > 0 ? headerLen : Math.max(512 * 1024, (expectedDurationSec || 180) * 16500);
+    let blob = null;
+    let downloadedBytes = 0;
+
+    if (audioRes.body && typeof audioRes.body.getReader === 'function') {
+      const reader = audioRes.body.getReader();
+      const chunks = [];
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value && value.byteLength) {
+          chunks.push(value);
+          downloadedBytes += value.byteLength;
+          const ratio = Math.min(0.98, downloadedBytes / Math.max(1, estLen));
+          const pct = 18 + Math.round(ratio * 64);
+          const sizeMsg = headerLen > 0
+            ? `${formatBytesShort(downloadedBytes)} / ${formatBytesShort(headerLen)}`
+            : formatBytesShort(downloadedBytes);
+          setAudioLoadProgress(pct, `Descargando canción completa (${sizeMsg})...`, true);
+        }
+      }
+      blob = new Blob(chunks, { type: ctype || 'audio/mp4' });
+    } else {
+      blob = await audioRes.blob();
+      downloadedBytes = blob ? blob.size : 0;
+    }
+
+    if (!blob || blob.size === 0) return null;
+    return {
+      blobUrl: URL.createObjectURL(blob),
+      downloadedBytes,
+      source
+    };
+  }
+
   // --- FETCH AUDIO AS LOCAL BLOB SO MEDIARECORDER CAN MIX ONLINE SONGS INTO EXPORTED VIDEO ---
-  async function loadAudioUrlForPlaybackAndExport(remoteUrl, displayLabel, isLocalFileBlob) {
+  async function loadAudioUrlForPlaybackAndExport(remoteUrl, displayLabel, isLocalFileBlob, expectedDurSec) {
     const d = CLS.dom;
     const state = CLS.state;
 
@@ -637,9 +813,31 @@
     state.ytCurrentTimeSec = 0;
     state.audioAnalysis = null;
     resetAudioSyncOffset();
-    d.audioStartRange.value = '0';
-    d.audioStartVal.textContent = '0.0 s';
-    applyAudioRangeBounds(29.5, true);
+    if (d.audioStartRange) d.audioStartRange.value = '0';
+    if (d.audioStartVal) d.audioStartVal.textContent = '0:00 (0s)';
+
+    const initDur = (expectedDurSec && isFinite(expectedDurSec) && expectedDurSec > 5)
+      ? Number(expectedDurSec)
+      : (isLocalFileBlob ? 180 : 29.5);
+    applyAudioRangeBounds(initDur, true);
+
+    // Attach duration sync BEFORE calling load() so fast in-memory Blob URLs never miss loadedmetadata!
+    const syncRealAudioDur = () => {
+      if (d.songAudio && d.songAudio.duration && isFinite(d.songAudio.duration) && d.songAudio.duration > 5) {
+        const realDur = d.songAudio.duration;
+        applyAudioRangeBounds(realDur, true);
+        if (d.ytDurationBadge) {
+          d.ytDurationBadge.textContent = formatDurationShort(realDur);
+          d.ytDurationBadge.classList.remove('hidden');
+        }
+      }
+    };
+    if (d.songAudio && typeof d.songAudio.addEventListener === 'function') {
+      d.songAudio.addEventListener('loadedmetadata', function onInitMeta() {
+        d.songAudio.removeEventListener('loadedmetadata', onInitMeta);
+        syncRealAudioDur();
+      });
+    }
 
     if (isLocalFileBlob) {
       state.audioUrl = remoteUrl;
@@ -678,7 +876,18 @@
       d.songAudio.load();
     }
 
+    if (d.songAudio && d.songAudio.readyState >= 1) {
+      syncRealAudioDur();
+    }
+
     d.audioName.textContent = displayLabel;
+    updateAudioFullStatus(
+      state.audioCanMixInExport
+        ? (isLocalFileBlob
+          ? ('Canción completa (' + formatDurationShort(initDur) + ') • ✅ Se mezcla en el video exportado')
+          : 'Preview 30s cargado • ✅ Se mezcla en el video exportado')
+        : 'Audio en streaming • ⚠️ Reproducción activa'
+    );
     if (d.quickAudioBadge) {
       d.quickAudioBadge.textContent = displayLabel;
       d.quickAudioBadge.classList.remove('hidden');
@@ -729,24 +938,27 @@
     return null;
   }
 
-  // --- FETCH LYRICS (Multi-Strategy LRCLIB -> lyrics.ovh -> Local Server Proxy) ---
-  async function fetchBestLyricsForTrack(artist, title, expectedDurationSec) {
+  // --- FETCH LYRICS (Multi-Strategy LRCLIB -> Swapped -> YouTube Captions -> iTunes Canonical -> Server Proxy -> lyrics.ovh) ---
+  async function fetchBestLyricsForTrack(artist, title, expectedDurationSec, opts) {
     const parsed = parseArtistAndTitle(title, artist);
     const cleanTitleStr = parsed.title || String(title || '').trim();
     const primaryArtist = parsed.artist || String(artist || '').trim();
     const fullArtist = parsed.fullArtist || primaryArtist;
-    if (!cleanTitleStr && !primaryArtist) return null;
+    const ytUrl = opts && opts.ytUrl ? String(opts.ytUrl) : '';
+    const canUseBackend = typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:';
+    if (!cleanTitleStr && !primaryArtist && !ytUrl) return null;
 
     let bestPlainFallback = null;
+    let ytDescFallback = null;
 
-    const tryLrclibUrl = async (url, minOverlap) => {
+    const tryLrclibUrl = async (url, targetArtist, targetTitle, minOverlap) => {
       try {
         const res = await fetchWithTimeout(url, {}, 5000);
         if (!res.ok) return null;
         const payload = await res.json();
         const list = Array.isArray(payload) ? payload : (payload && typeof payload === 'object' ? [payload] : []);
         if (list.length === 0) return null;
-        const found = extractLyricsFromLrclibList(list, primaryArtist, cleanTitleStr, expectedDurationSec, minOverlap);
+        const found = extractLyricsFromLrclibList(list, targetArtist, targetTitle, expectedDurationSec, minOverlap);
         if (found && found.syncedVerses && found.syncedVerses.length > 0) return found;
         if (found && found.plainLyrics && !bestPlainFallback) bestPlainFallback = found;
       } catch (e) {
@@ -759,7 +971,7 @@
     if (cleanTitleStr && primaryArtist) {
       const exactUrl = 'https://lrclib.net/api/get?track_name=' + encodeURIComponent(cleanTitleStr) +
         '&artist_name=' + encodeURIComponent(primaryArtist);
-      const exactHit = await tryLrclibUrl(exactUrl, 0);
+      const exactHit = await tryLrclibUrl(exactUrl, primaryArtist, cleanTitleStr, 0);
       if (exactHit) return exactHit;
     }
 
@@ -767,7 +979,7 @@
     if (cleanTitleStr && primaryArtist) {
       const structUrl = 'https://lrclib.net/api/search?track_name=' + encodeURIComponent(cleanTitleStr) +
         '&artist_name=' + encodeURIComponent(primaryArtist);
-      const structHit = await tryLrclibUrl(structUrl, 0);
+      const structHit = await tryLrclibUrl(structUrl, primaryArtist, cleanTitleStr, 0);
       if (structHit) return structHit;
     }
 
@@ -778,25 +990,103 @@
       ? cleanTitleStr
       : `${cleanTitleStr} ${primaryArtist}`.trim();
     if (combinedQ) {
-      const qHit = await tryLrclibUrl('https://lrclib.net/api/search?q=' + encodeURIComponent(combinedQ), 0);
+      const qHit = await tryLrclibUrl('https://lrclib.net/api/search?q=' + encodeURIComponent(combinedQ), primaryArtist, cleanTitleStr, 0);
       if (qHit) return qHit;
+    }
+
+    // 3b. Swapped artist <-> title fallback (handles YouTube videos titled "Song Name - Artist Name"!)
+    if (cleanTitleStr && primaryArtist && normTitle !== normArtist) {
+      const swappedUrl = 'https://lrclib.net/api/search?track_name=' + encodeURIComponent(primaryArtist) +
+        '&artist_name=' + encodeURIComponent(cleanTitleStr);
+      const swappedHit = await tryLrclibUrl(swappedUrl, cleanTitleStr, primaryArtist, 0.5);
+      if (swappedHit) return swappedHit;
     }
 
     // 4. Title-only LRCLIB fallback (recovers songs with feat./remix/different channel artist names)
     if (cleanTitleStr && cleanTitleStr.length >= 3 && combinedQ !== cleanTitleStr) {
-      const titleHit = await tryLrclibUrl('https://lrclib.net/api/search?q=' + encodeURIComponent(cleanTitleStr), 0.6);
+      const titleHit = await tryLrclibUrl('https://lrclib.net/api/search?q=' + encodeURIComponent(cleanTitleStr), primaryArtist, cleanTitleStr, 0.55);
       if (titleHit) return titleHit;
     }
 
-    // If LRCLIB returned plain lyrics in any step above, return them now!
-    if (bestPlainFallback) return bestPlainFallback;
+    // 5. Server-side /api/lyrics (includes iTunes canonical metadata normalization + LRCLIB + lyrics.ovh + lyrist)
+    if (canUseBackend && (cleanTitleStr || primaryArtist)) {
+      try {
+        const proxyUrl = '/api/lyrics?title=' + encodeURIComponent(cleanTitleStr) +
+          '&artist=' + encodeURIComponent(primaryArtist) +
+          (expectedDurationSec > 0 ? '&duration=' + encodeURIComponent(String(Math.round(expectedDurationSec))) : '');
+        const res = await fetchWithTimeout(proxyUrl, {}, 7500);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok) {
+            const parsedLrc = (data.syncedLyrics && CLS.parseLrcLyrics)
+              ? CLS.parseLrcLyrics(data.syncedLyrics)
+              : [];
+            if (parsedLrc.length > 0) {
+              return {
+                source: data.source || 'lrclib-proxy',
+                syncedVerses: parsedLrc,
+                plainLyrics: data.plainLyrics || '',
+                duration: Number(data.duration) || 0
+              };
+            }
+            if (data.plainLyrics && data.plainLyrics.trim() && !bestPlainFallback) {
+              bestPlainFallback = {
+                source: data.source || 'server-proxy',
+                syncedVerses: [],
+                plainLyrics: data.plainLyrics,
+                duration: Number(data.duration) || 0
+              };
+            }
+          }
+        }
+      } catch (e) {
+        // Ignore if local backend does not expose /api/lyrics
+      }
+    }
 
-    // 5. Fallback: lyrics.ovh plain text (strict 4.5s timeout so it NEVER hangs UI!)
+    // 6. YouTube Timed Subtitles / Captions (REAL timestamped lyrics directly from YouTube video!)
+    if (canUseBackend && ytUrl) {
+      try {
+        const capRes = await fetchWithTimeout('/api/yt-captions?url=' + encodeURIComponent(ytUrl), {}, 7500);
+        if (capRes.ok) {
+          const cap = await capRes.json();
+          if (cap && cap.ok) {
+            if (Array.isArray(cap.syncedVerses) && cap.syncedVerses.length >= 3) {
+              return {
+                source: 'youtube-captions',
+                isAutoGenerated: Boolean(cap.isAutoGenerated),
+                syncedVerses: cap.syncedVerses,
+                plainLyrics: cap.plainLyrics || '',
+                duration: expectedDurationSec || 0
+              };
+            }
+            if (cap.plainLyrics && cap.plainLyrics.trim()) {
+              ytDescFallback = {
+                source: cap.source || 'youtube-description',
+                syncedVerses: [],
+                plainLyrics: cap.plainLyrics,
+                duration: expectedDurationSec || 0
+              };
+            }
+          }
+        }
+      } catch (e) {
+        // Ignore if captions unavailable
+      }
+    }
+
+    // 7. Return best plain lyrics found from LRCLIB / Server Proxy / YouTube Description
+    if (bestPlainFallback) return bestPlainFallback;
+    if (ytDescFallback) return ytDescFallback;
+
+    // 8. Browser-direct lyrics.ovh fallback (essential when opened via file://)
     if (primaryArtist && cleanTitleStr) {
-      const artistsToTry = fullArtist && fullArtist !== primaryArtist ? [primaryArtist, fullArtist] : [primaryArtist];
-      for (const art of artistsToTry) {
+      const pairsToTry = [{ a: primaryArtist, t: cleanTitleStr }];
+      if (fullArtist && fullArtist !== primaryArtist) pairsToTry.push({ a: fullArtist, t: cleanTitleStr });
+      if (normTitle !== normArtist) pairsToTry.push({ a: cleanTitleStr, t: primaryArtist });
+      for (const pair of pairsToTry) {
         try {
-          const ovhUrl = 'https://api.lyrics.ovh/v1/' + encodeURIComponent(art) + '/' + encodeURIComponent(cleanTitleStr);
+          const ovhUrl = 'https://api.lyrics.ovh/v1/' + encodeURIComponent(pair.a) + '/' + encodeURIComponent(pair.t);
           const res = await fetchWithTimeout(ovhUrl, {}, 4500);
           if (res.ok) {
             const data = await res.json();
@@ -811,34 +1101,6 @@
         } catch (e) {
           // Ignore timeout/404
         }
-      }
-    }
-
-    // 6. Server-side /api/lyrics fallback (avoids browser CORS/network blocks when running via server.js)
-    if (typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
-      try {
-        const proxyUrl = '/api/lyrics?title=' + encodeURIComponent(cleanTitleStr) +
-          '&artist=' + encodeURIComponent(primaryArtist) +
-          (expectedDurationSec > 0 ? '&duration=' + encodeURIComponent(String(Math.round(expectedDurationSec))) : '');
-        const res = await fetchWithTimeout(proxyUrl, {}, 6500);
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.ok) {
-            const parsedLrc = (data.syncedLyrics && CLS.parseLrcLyrics)
-              ? CLS.parseLrcLyrics(data.syncedLyrics)
-              : [];
-            if (parsedLrc.length > 0 || (data.plainLyrics && data.plainLyrics.trim())) {
-              return {
-                source: data.source || 'server-proxy',
-                syncedVerses: parsedLrc,
-                plainLyrics: data.plainLyrics || '',
-                duration: Number(data.duration) || 0
-              };
-            }
-          }
-        }
-      } catch (e) {
-        // Ignore if local backend does not expose /api/lyrics
       }
     }
 
@@ -866,8 +1128,11 @@
         ? (audioElemDur > 35 ? audioElemDur : (state.audioDurationSec > 35 ? state.audioDurationSec : 0))
         : 0;
 
-      const result = await fetchBestLyricsForTrack(artist, title, expectedDurationSec);
+      const activeYtId = d.ytUrlInput ? extractYouTubeId(d.ytUrlInput.value) : null;
+      const ytUrlOpt = activeYtId ? ('https://www.youtube.com/watch?v=' + activeYtId) : '';
+      const result = await fetchBestLyricsForTrack(artist, title, expectedDurationSec, ytUrlOpt ? { ytUrl: ytUrlOpt } : undefined);
       if (!result) {
+        setLyricsSourceBadge('⚠️ Sin letra en catálogo', 'warn');
         CLS.showToast('No se encontró la letra automáticamente. Pégala o edítala abajo.');
         return;
       }
@@ -881,25 +1146,39 @@
         state.rawSyncedVerses = result.syncedVerses.slice();
         const adapted = CLS.adaptLrcVersesForAudio(result.syncedVerses, isPreview, dur);
         state.syncedVerses = adapted;
-        state.audioTimelineEnabled = Boolean(state.audioUrl);
+        state.audioTimelineEnabled = Boolean(state.audioUrl || state.ytSyncActive);
         d.rawLyricsInput.value = adapted.map(v => v.text).join('\n');
         if (CLS.runLyricsConversion) CLS.runLyricsConversion(d.langSelect.value, true);
         if (CLS.renderVerseSyncEditor) CLS.renderVerseSyncEditor();
-        CLS.showToast('Letra sincronizada (LRC) cargada y adaptada al código');
+        setLyricsSourceBadge(
+          result.source === 'youtube-captions' ? '🎬 Subtítulos YT (con tiempo)' : '✅ Letra LRC sincronizada',
+          result.source === 'youtube-captions' ? 'yt' : 'ok'
+        );
+        CLS.showToast(
+          result.source === 'youtube-captions'
+            ? 'Subtítulos sincronizados de YouTube cargados y adaptados'
+            : 'Letra sincronizada (LRC) cargada y adaptada al código'
+        );
       } else if (result.plainLyrics) {
+        state.rawSyncedVerses = [];
         const cleanLines = result.plainLyrics
           .replace(/\r\n/g, '\n')
           .split('\n')
           .map(l => l.trim())
           .filter(l => l && !/^Paroles de la chanson/i.test(l))
-          .slice(0, isPreview ? 10 : 22);
+          .slice(0, isPreview ? 12 : 48);
         const joined = cleanLines.join('\n');
         d.rawLyricsInput.value = joined;
-        state.syncedVerses = CLS.buildEvenTimelineFromRawText(joined, dur, state.audioStartSec);
-        state.audioTimelineEnabled = Boolean(state.audioUrl);
+        const builder = CLS.buildSmartTimelineFromPlainText || CLS.buildEvenTimelineFromRawText;
+        state.syncedVerses = builder(joined, dur, state.audioStartSec, state.audioAnalysis);
+        state.audioTimelineEnabled = Boolean(state.audioUrl || state.ytSyncActive);
         if (CLS.runLyricsConversion) CLS.runLyricsConversion(d.langSelect.value, true);
         if (CLS.renderVerseSyncEditor) CLS.renderVerseSyncEditor();
-        CLS.showToast('Letra encontrada y convertida a código');
+        setLyricsSourceBadge(
+          result.source === 'youtube-description' ? '📝 Letra de descripción YT' : '📝 Letra auto-adaptada',
+          'info'
+        );
+        CLS.showToast('Letra encontrada y adaptada al código');
       }
     } finally {
       d.fetchLyricsApiBtn.disabled = false;
@@ -907,12 +1186,20 @@
     }
   }
 
-  // --- UNIFIED 1-CLICK SMART SONG SEARCH (Audio + Synced Lyrics + Auto Code) ---
+  // --- UNIFIED 1-CLICK SMART SONG SEARCH (Audio + Synced Lyrics + Auto Code — also auto-detects YouTube links!) ---
   async function searchSmartSongCatalog(queryInputEl, buttonEl, resultsContainerEl) {
     const d = CLS.dom;
-    const q = (queryInputEl.value.trim() || (d.songTitleInput.value.trim() + ' ' + d.artistInput.value.trim()).trim());
+    const rawVal = queryInputEl ? queryInputEl.value.trim() : '';
+    // If user pasted a YouTube link directly into the top search bar, route seamlessly to full YouTube importer in Sync sub-tab!
+    if (rawVal && /(?:youtube\.com|youtu\.be)/i.test(rawVal) && extractYouTubeId(rawVal)) {
+      if (d.ytUrlInput) d.ytUrlInput.value = rawVal;
+      if (typeof CLS.switchEditorTab === 'function') CLS.switchEditorTab('sync');
+      return loadYouTubeLink();
+    }
+
+    const q = (rawVal || (d.songTitleInput.value.trim() + ' ' + d.artistInput.value.trim()).trim());
     if (!q) {
-      CLS.showToast('Escribe el nombre de una canción o artista para buscar');
+      CLS.showToast('Escribe el nombre de una canción, artista o pega un link de YouTube');
       return;
     }
 
@@ -959,7 +1246,8 @@
         tName.textContent = track.trackName || 'Sin título';
         const aName = document.createElement('div');
         aName.className = 'text-[10.5px] text-zinc-400 truncate';
-        aName.textContent = (track.artistName || '') + (track.collectionName ? ' • ' + track.collectionName : '');
+        const durTag = track.trackTimeMillis > 0 ? (' • ' + formatDurationShort(track.trackTimeMillis / 1000)) : '';
+        aName.textContent = (track.artistName || '') + durTag + (track.collectionName ? ' • ' + track.collectionName : '');
         info.appendChild(tName);
         info.appendChild(aName);
 
@@ -969,7 +1257,7 @@
         const useBtn = document.createElement('button');
         useBtn.type = 'button';
         useBtn.className = 'px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold shrink-0 transition flex items-center gap-1';
-        useBtn.textContent = '⚡ Cargar Todo';
+        useBtn.textContent = '⚡ Cargar Completa';
 
         const triggerLoad = (ev) => {
           if (ev) ev.stopPropagation();
@@ -1039,28 +1327,104 @@
       const trackDurFromCatalog = (track && Number(track.trackTimeMillis) > 0)
         ? Number(track.trackTimeMillis) / 1000
         : 0;
-      const audioElemDur = (d.songAudio && d.songAudio.duration && isFinite(d.songAudio.duration))
-        ? d.songAudio.duration
-        : 0;
-      const expectedDurationSec = trackDurFromCatalog > 35
-        ? trackDurFromCatalog
-        : (state.isFullLocalTrack
-          ? (state.audioDurationSec > 35 ? state.audioDurationSec : (audioElemDur > 35 ? audioElemDur : 0))
-          : 0);
+      const expectedDurationSec = trackDurFromCatalog > 35 ? trackDurFromCatalog : 0;
+      const canUseBackend = typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:';
 
-      // 1. Load Audio (as Blob when CORS permits so auto-video export includes music!) and Fetch Synced Lyrics in parallel
-      const label = '🎧 ' + (track.trackName || 'Audio') + ' (30s)';
-      const [, lyricsResult] = await Promise.all([
-        loadAudioUrlForPlaybackAndExport(track.previewUrl, label, false),
+      setAudioLoadProgress(10, 'Buscando versión completa y letra sincronizada...', true);
+      setYtStatus('Buscando completa...', 'loading');
+      setLyricsSourceBadge('', '');
+
+      // 1. Try finding the FULL song on YouTube via /api/yt-search in parallel with synced lyrics!
+      const searchFullYtPromise = canUseBackend
+        ? (async () => {
+            try {
+              const sUrl = '/api/yt-search?title=' + encodeURIComponent(cleanTitle) +
+                '&artist=' + encodeURIComponent(cleanArtist) +
+                (expectedDurationSec > 0 ? '&duration=' + encodeURIComponent(String(Math.round(expectedDurationSec))) : '');
+              const sRes = await fetchWithTimeout(sUrl, {}, 8500);
+              if (sRes.ok) {
+                const found = await sRes.json();
+                if (found && found.ok && found.url) return found;
+              }
+            } catch (e) {
+              // Fall back to iTunes preview if full YouTube search fails
+            }
+            return null;
+          })()
+        : Promise.resolve(null);
+
+      const [ytMatch, initialLyrics] = await Promise.all([
+        searchFullYtPromise,
         fetchBestLyricsForTrack(cleanArtist, cleanTitle, expectedDurationSec)
       ]);
 
-      // 2. Populate editable verses + timestamps
+      let lyricsResult = initialLyrics;
+      let loadedFullSong = false;
+      let effectiveDur = trackDurFromCatalog > 35 ? trackDurFromCatalog : 29.5;
+      let ytUrlUsed = '';
+
+      if (ytMatch && ytMatch.url) {
+        ytUrlUsed = ytMatch.url;
+        if (d.ytUrlInput) d.ytUrlInput.value = ytMatch.url;
+        const estFullDur = Number(ytMatch.duration) > 35 ? Number(ytMatch.duration) : (expectedDurationSec || 180);
+        setAudioLoadProgress(18, 'Descargando canción completa (' + formatDurationShort(estFullDur) + ')...', true);
+        try {
+          const dl = await downloadYouTubeAudioBlobWithProgress(ytMatch.url, estFullDur);
+          if (dl && dl.blobUrl) {
+            const label = '🎵 ' + (track.trackName || cleanTitle) + ' (' + formatDurationShort(estFullDur) + ')';
+            await loadAudioUrlForPlaybackAndExport(dl.blobUrl, label, true, estFullDur);
+            state.isFullLocalTrack = true;
+            loadedFullSong = true;
+            effectiveDur = estFullDur;
+            if (d.ytDurationBadge) {
+              d.ytDurationBadge.textContent = formatDurationShort(estFullDur);
+              d.ytDurationBadge.classList.remove('hidden');
+            }
+            const sizePart = dl.downloadedBytes > 0 ? (' • ' + formatBytesShort(dl.downloadedBytes)) : '';
+            updateAudioFullStatus(`Canción completa (${formatDurationShort(estFullDur)}${sizePart}) • ✅ Lista para elegir tramo y exportar`);
+            setYtStatus('Completa ✓', 'ok');
+          }
+        } catch (e) {
+          loadedFullSong = false;
+        }
+
+        // If LRCLIB didn't return synced lyrics, try YouTube captions/description on the matched full video!
+        if ((!lyricsResult || !lyricsResult.syncedVerses || lyricsResult.syncedVerses.length === 0) && canUseBackend) {
+          setAudioLoadProgress(88, 'Buscando subtítulos cronometrados de YouTube...', true);
+          const ytLyrics = await fetchBestLyricsForTrack(cleanArtist, cleanTitle, effectiveDur, { ytUrl: ytUrlUsed });
+          if (ytLyrics && ((ytLyrics.syncedVerses && ytLyrics.syncedVerses.length > 0) || !lyricsResult)) {
+            lyricsResult = ytLyrics;
+          }
+        }
+      }
+
+      // Fallback cleanly to 30s iTunes preview ONLY if full YouTube audio could not be downloaded
+      if (!loadedFullSong) {
+        const label = '🎧 ' + (track.trackName || 'Audio') + ' (30s preview)';
+        await loadAudioUrlForPlaybackAndExport(track.previewUrl, label, false, 29.5);
+        state.isFullLocalTrack = false;
+        effectiveDur = 29.5;
+        if (d.ytDurationBadge) {
+          d.ytDurationBadge.textContent = '0:30';
+          d.ytDurationBadge.classList.remove('hidden');
+        }
+        updateAudioFullStatus(
+          canUseBackend
+            ? 'Preview 30s (para canción completa pega su link de YouTube o sube MP3)'
+            : 'Preview 30s (abre vía node server.js para cargar canciones completas)'
+        );
+        setYtStatus('Preview 30s', 'warn');
+      }
+
+      // 2. Populate editable verses + timestamps across FULL song (when full) or 30s (when preview)
       let foundLyricsKind = 'none';
+      const isPreviewMode = !loadedFullSong;
+      const targetDur = state.audioEndSec > 0 ? state.audioEndSec : effectiveDur;
+
       if (lyricsResult && lyricsResult.syncedVerses && lyricsResult.syncedVerses.length > 0) {
         foundLyricsKind = 'synced';
         state.rawSyncedVerses = lyricsResult.syncedVerses.slice();
-        const adapted = CLS.adaptLrcVersesForAudio(lyricsResult.syncedVerses, true, 29.5);
+        const adapted = CLS.adaptLrcVersesForAudio(lyricsResult.syncedVerses, isPreviewMode, targetDur);
         state.syncedVerses = adapted;
         d.rawLyricsInput.value = adapted.map(v => v.text).join('\n');
       } else if (lyricsResult && lyricsResult.plainLyrics) {
@@ -1071,14 +1435,15 @@
           .split('\n')
           .map(l => l.trim())
           .filter(l => l && !/^Paroles de la chanson/i.test(l))
-          .slice(0, 12);
+          .slice(0, isPreviewMode ? 12 : 56);
         const joined = lines.join('\n');
         d.rawLyricsInput.value = joined;
-        state.syncedVerses = CLS.buildEvenTimelineFromRawText(joined, 29, 0);
+        const builder = CLS.buildSmartTimelineFromPlainText || CLS.buildEvenTimelineFromRawText;
+        state.syncedVerses = builder(joined, Math.max(8, targetDur), 0, state.audioAnalysis);
       } else {
         state.rawSyncedVerses = [];
-        // Keep current textarea lyrics and fit them to the 30s track
-        state.syncedVerses = CLS.buildEvenTimelineFromRawText(d.rawLyricsInput.value, 29, 0);
+        const builder = CLS.buildSmartTimelineFromPlainText || CLS.buildEvenTimelineFromRawText;
+        state.syncedVerses = builder(d.rawLyricsInput.value, Math.max(8, targetDur), 0, state.audioAnalysis);
       }
 
       state.audioTimelineEnabled = true;
@@ -1101,12 +1466,23 @@
         containerToCollapse.classList.remove('flex');
       }
 
+      const fullTag = loadedFullSong ? ('Canción completa (' + formatDurationShort(effectiveDur) + ')') : 'Audio 30s';
+      setAudioLoadProgress(
+        100,
+        '✅ ' + fullTag + (foundLyricsKind === 'synced' ? ' + Letra sincronizada listos' : (foundLyricsKind === 'plain' ? ' + Letra adaptada listos' : ' listo')),
+        true
+      );
+
       if (foundLyricsKind === 'synced') {
-        CLS.showToast('⚡ Audio + Letra sincronizada (LRC) + Código listos');
+        const isYtCap = lyricsResult && lyricsResult.source === 'youtube-captions';
+        setLyricsSourceBadge(isYtCap ? '🎬 Subtítulos YT (con tiempo)' : '✅ Letra LRC sincronizada', isYtCap ? 'yt' : 'ok');
+        CLS.showToast('⚡ ' + fullTag + ' + ' + (isYtCap ? 'Subtítulos YT' : 'Letra LRC') + ' + Código listos');
       } else if (foundLyricsKind === 'plain') {
-        CLS.showToast('⚡ Audio + Letra + Código generados automáticamente');
+        setLyricsSourceBadge('📝 Letra auto-adaptada', 'info');
+        CLS.showToast('⚡ ' + fullTag + ' + Letra + Código generados automáticamente');
       } else {
-        CLS.showToast('🎧 Audio cargado (no se encontró letra en catálogo — pégala o prueba 🔍 Buscar letra)');
+        setLyricsSourceBadge('⚠️ Sin letra en catálogo', 'warn');
+        CLS.showToast('🎧 ' + fullTag + ' cargado (sin letra en catálogo — pégala o prueba 🔍 Buscar letra)');
       }
     } finally {
       if (triggerBtn) {
@@ -1160,6 +1536,9 @@
   CLS.loadYouTubeLink = loadYouTubeLink;
   CLS.applyAudioRangeBounds = applyAudioRangeBounds;
   CLS.setYtStatus = setYtStatus;
+  CLS.setAudioLoadProgress = setAudioLoadProgress;
+  CLS.updateAudioFullStatus = updateAudioFullStatus;
+  CLS.setLyricsSourceBadge = setLyricsSourceBadge;
   CLS.formatDurationShort = formatDurationShort;
   CLS.loadAudioUrlForPlaybackAndExport = loadAudioUrlForPlaybackAndExport;
   CLS.fetchBestLyricsForTrack = fetchBestLyricsForTrack;
