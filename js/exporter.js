@@ -381,6 +381,11 @@
       // Intro Hook Card Overlay (0..1.9s of playback)
       drawIntroHookCanvas(ctx, W, H, nowSec, accent, fontFamily);
 
+      // Viral TikTok Overlays (Retention Bar, Opening Hook Sticker, Closing CTA Pill — Safe Zone excluded!)
+      if (CLS.viral && typeof CLS.viral.drawExportOverlays === 'function') {
+        CLS.viral.drawExportOverlays(ctx, W, H, nowSec, accent, fontFamily);
+      }
+
       // Optional Creator Watermark (@handle)
       const wm = d.watermarkInput ? d.watermarkInput.value.trim() : '';
       if (wm) {
@@ -1411,6 +1416,11 @@
 
     // 5.9 Intro Hook Card Overlay (0..1.9s of playback)
     drawIntroHookCanvas(ctx, W, H, nowSec, accent, fontFamily);
+
+    // 5.95 Viral TikTok Overlays (Retention Bar, Opening Hook Sticker, Closing CTA Pill — Safe Zone excluded!)
+    if (CLS.viral && typeof CLS.viral.drawExportOverlays === 'function') {
+      CLS.viral.drawExportOverlays(ctx, W, H, nowSec, accent, fontFamily);
+    }
 
     // 6. Optional Creator Watermark (@handle)
     const wm = d.watermarkInput ? d.watermarkInput.value.trim() : '';

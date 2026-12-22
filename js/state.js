@@ -82,10 +82,38 @@
     stepTabStyle: document.getElementById('stepTabStyle'),
     stepTabCamera: document.getElementById('stepTabCamera'),
     stepTabFestive: document.getElementById('stepTabFestive'),
+    stepTabViral: document.getElementById('stepTabViral'),
     panelStepLyrics: document.getElementById('panelStepLyrics'),
     panelStepStyle: document.getElementById('panelStepStyle'),
     panelStepCamera: document.getElementById('panelStepCamera'),
     panelStepFestive: document.getElementById('panelStepFestive'),
+    panelStepViral: document.getElementById('panelStepViral'),
+    viralRetentionBar: document.getElementById('viralRetentionBar'),
+    viralRetentionFill: document.getElementById('viralRetentionFill'),
+    viralHookOverlay: document.getElementById('viralHookOverlay'),
+    viralHookOverlayText: document.getElementById('viralHookOverlayText'),
+    viralCtaOverlay: document.getElementById('viralCtaOverlay'),
+    viralCtaOverlayText: document.getElementById('viralCtaOverlayText'),
+    safeZoneOverlay: document.getElementById('safeZoneOverlay'),
+    viralScoreVal: document.getElementById('viralScoreVal'),
+    viralScoreLabel: document.getElementById('viralScoreLabel'),
+    viralScoreBar: document.getElementById('viralScoreBar'),
+    viralChecklist: document.getElementById('viralChecklist'),
+    viralClip15Btn: document.getElementById('viralClip15Btn'),
+    viralClip22Btn: document.getElementById('viralClip22Btn'),
+    safeZoneToggle: document.getElementById('safeZoneToggle'),
+    viralRetentionBarToggle: document.getElementById('viralRetentionBarToggle'),
+    viralHookToggle: document.getElementById('viralHookToggle'),
+    viralHookTextInput: document.getElementById('viralHookTextInput'),
+    viralHookDurationSelect: document.getElementById('viralHookDurationSelect'),
+    viralCtaToggle: document.getElementById('viralCtaToggle'),
+    viralCtaTextInput: document.getElementById('viralCtaTextInput'),
+    viralVibeSelect: document.getElementById('viralVibeSelect'),
+    viralRegenCopyBtn: document.getElementById('viralRegenCopyBtn'),
+    viralCaptionOutput: document.getElementById('viralCaptionOutput'),
+    viralCopyCaptionBtn: document.getElementById('viralCopyCaptionBtn'),
+    viralPinnedCommentOutput: document.getElementById('viralPinnedCommentOutput'),
+    viralCopyCommentBtn: document.getElementById('viralCopyCommentBtn'),
     festiveStageTop: document.getElementById('festiveStageTop'),
     festiveCanvas: document.getElementById('festiveCanvas'),
     festiveSceneSelect: document.getElementById('festiveSceneSelect'),
@@ -305,6 +333,14 @@
     festiveSnowIntensity: 70,
     festiveCompactFooter: true,
     festiveAnimStartSec: 0,
+    viralHookEnabled: false,
+    viralHookText: '',
+    viralHookDuration: 3.5,
+    viralCtaEnabled: false,
+    viralCtaText: '',
+    viralRetentionBar: false,
+    safeZoneVisible: false,
+    viralVibe: 'dedicatoria',
     cursorNormX: 0,
     cursorNormY: 0,
     targetScrollTop: 0,
@@ -375,7 +411,14 @@
         festiveSplitPct: Number(CLS.state.festiveSplitPct) || 58,
         festiveBuildSec: Number(CLS.state.festiveBuildSec) || 7,
         festiveSnowIntensity: CLS.state.festiveSnowIntensity !== undefined ? Number(CLS.state.festiveSnowIntensity) : 70,
-        festiveCompactFooter: typeof CLS.state.festiveCompactFooter === 'boolean' ? CLS.state.festiveCompactFooter : true
+        festiveCompactFooter: typeof CLS.state.festiveCompactFooter === 'boolean' ? CLS.state.festiveCompactFooter : true,
+        viralHookEnabled: Boolean(CLS.state.viralHookEnabled),
+        viralHookText: CLS.state.viralHookText || '',
+        viralHookDuration: CLS.state.viralHookDuration !== undefined ? Number(CLS.state.viralHookDuration) : 3.5,
+        viralCtaEnabled: Boolean(CLS.state.viralCtaEnabled),
+        viralCtaText: CLS.state.viralCtaText || '',
+        viralRetentionBar: Boolean(CLS.state.viralRetentionBar),
+        viralVibe: CLS.state.viralVibe || 'dedicatoria'
       };
       localStorage.setItem(CLS.STORAGE_KEY, JSON.stringify(payload));
     } catch (e) {
@@ -468,6 +511,13 @@
         CLS.state.festiveCompactFooter = p.festiveCompactFooter;
         if (d.festiveCompactFooterToggle) d.festiveCompactFooterToggle.checked = p.festiveCompactFooter;
       }
+      if (typeof p.viralHookEnabled === 'boolean') CLS.state.viralHookEnabled = p.viralHookEnabled;
+      if (p.viralHookText !== undefined) CLS.state.viralHookText = String(p.viralHookText);
+      if (typeof p.viralHookDuration === 'number' && isFinite(p.viralHookDuration)) CLS.state.viralHookDuration = p.viralHookDuration;
+      if (typeof p.viralCtaEnabled === 'boolean') CLS.state.viralCtaEnabled = p.viralCtaEnabled;
+      if (p.viralCtaText !== undefined) CLS.state.viralCtaText = String(p.viralCtaText);
+      if (typeof p.viralRetentionBar === 'boolean') CLS.state.viralRetentionBar = p.viralRetentionBar;
+      if (p.viralVibe) CLS.state.viralVibe = String(p.viralVibe);
       if (p.accent && CLS.ACCENTS[p.accent]) d.accentSelect.value = p.accent;
       if (p.cursor) d.cursorStyleSelect.value = p.cursor;
       if (p.speed) { d.speedRange.value = p.speed; d.speedVal.textContent = p.speed + ' ms/letra'; }

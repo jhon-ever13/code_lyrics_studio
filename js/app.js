@@ -37,16 +37,21 @@
   }
 
   function switchStepTab(step) {
-    const activeBtn = 'py-2.5 px-2.5 rounded-xl text-xs font-semibold transition bg-rose-600 text-white shadow-sm';
-    const idleBtn = 'py-2.5 px-2.5 rounded-xl text-xs font-medium transition text-zinc-400 hover:text-white hover:bg-white/5';
-    const festiveIdleBtn = 'py-2.5 px-2.5 rounded-xl text-xs font-medium transition text-amber-200/90 hover:text-white hover:bg-emerald-600/20 border border-emerald-500/25';
-    const festiveActiveBtn = 'py-2.5 px-2.5 rounded-xl text-xs font-semibold transition bg-emerald-600 text-white shadow-sm';
+    const activeBtn = 'py-2.5 px-2 rounded-xl text-[11.5px] font-semibold transition bg-rose-600 text-white shadow-sm';
+    const idleBtn = 'py-2.5 px-2 rounded-xl text-[11.5px] font-medium transition text-zinc-400 hover:text-white hover:bg-white/5';
+    const festiveIdleBtn = 'py-2.5 px-2 rounded-xl text-[11.5px] font-medium transition text-amber-200/90 hover:text-white hover:bg-emerald-600/20 border border-emerald-500/25';
+    const festiveActiveBtn = 'py-2.5 px-2 rounded-xl text-[11.5px] font-semibold transition bg-emerald-600 text-white shadow-sm';
+    const viralIdleBtn = 'py-2.5 px-2 rounded-xl text-[11.5px] font-medium transition text-fuchsia-200/95 hover:text-white hover:bg-fuchsia-600/20 border border-fuchsia-500/30';
+    const viralActiveBtn = 'py-2.5 px-2 rounded-xl text-[11.5px] font-semibold transition bg-fuchsia-600 text-white shadow-sm';
 
     d.stepTabLyrics.className = step === 'lyrics' ? activeBtn : idleBtn;
     d.stepTabStyle.className = step === 'style' ? activeBtn : idleBtn;
     d.stepTabCamera.className = step === 'camera' ? activeBtn : idleBtn;
     if (d.stepTabFestive) {
       d.stepTabFestive.className = step === 'festive' ? festiveActiveBtn : festiveIdleBtn;
+    }
+    if (d.stepTabViral) {
+      d.stepTabViral.className = step === 'viral' ? viralActiveBtn : viralIdleBtn;
     }
 
     d.panelStepLyrics.classList.toggle('hidden', step !== 'lyrics');
@@ -61,6 +66,14 @@
     if (d.panelStepFestive) {
       d.panelStepFestive.classList.toggle('hidden', step !== 'festive');
       d.panelStepFestive.classList.toggle('flex', step === 'festive');
+    }
+    if (d.panelStepViral) {
+      d.panelStepViral.classList.toggle('hidden', step !== 'viral');
+      d.panelStepViral.classList.toggle('flex', step === 'viral');
+      if (step === 'viral' && CLS.viral) {
+        if (CLS.viral.refreshScoreUI) CLS.viral.refreshScoreUI();
+        if (CLS.viral.refreshCopyUI) CLS.viral.refreshCopyUI();
+      }
     }
   }
 
@@ -864,6 +877,7 @@
     if (d.introHookArtist) d.introHookArtist.textContent = trackArtist;
     if (d.introHookLang) d.introHookLang.textContent = meta.badge;
     d.windowFooter.classList.toggle('hidden', !d.footerToggle.checked);
+    if (CLS.viral && CLS.viral.refreshScoreUI) CLS.viral.refreshScoreUI();
     CLS.savePreferences();
   }
 
@@ -1612,6 +1626,9 @@
   d.stepTabCamera.addEventListener('click', () => switchStepTab('camera'));
   if (d.stepTabFestive) {
     d.stepTabFestive.addEventListener('click', () => switchStepTab('festive'));
+  }
+  if (d.stepTabViral) {
+    d.stepTabViral.addEventListener('click', () => switchStepTab('viral'));
   }
 
   // Step 4 Festive Split-Screen Controls (Christmas & New Year + Lyrics Below)
@@ -2389,5 +2406,6 @@
   applyFestiveSettings(true);
   if (CLS.projects && CLS.projects.init) CLS.projects.init();
   if (CLS.waveform && CLS.waveform.bindCanvas) CLS.waveform.bindCanvas();
+  if (CLS.viral && CLS.viral.init) CLS.viral.init();
   state.rafId = requestAnimationFrame(CLS.animateLoop);
 })();

@@ -91,6 +91,40 @@
           </div>
         </div>
 
+        <!-- Viral TikTok Top Retention Progress Bar -->
+        <div id="viralRetentionBar" class="viral-retention-bar hidden" aria-hidden="true">
+          <div id="viralRetentionFill" class="viral-retention-fill"></div>
+        </div>
+
+        <!-- Viral Opening Hook Sticker (0-4s Upper Safe Zone) -->
+        <div id="viralHookOverlay" class="viral-hook-overlay hidden" aria-hidden="true">
+          <div id="viralHookOverlayText" class="viral-hook-pill"></div>
+        </div>
+
+        <!-- Viral Closing CTA Pill (Final 24% — Triggers Shares & Comments) -->
+        <div id="viralCtaOverlay" class="viral-cta-overlay hidden" aria-hidden="true">
+          <div id="viralCtaOverlayText" class="viral-cta-pill"></div>
+        </div>
+
+        <!-- Preview-Only TikTok / Reels Safe Zone Guide (NEVER exported in video!) -->
+        <div id="safeZoneOverlay" class="safe-zone-overlay hidden" aria-hidden="true">
+          <div class="sz-top-bar">Siguiendo &nbsp;|&nbsp; <strong>Para ti</strong></div>
+          <div class="sz-safe-frame"><span>ZONA SEGURA TIKTOK</span></div>
+          <div class="sz-right-rail">
+            <span class="sz-icon">👤</span>
+            <span class="sz-icon">♥<small>24K</small></span>
+            <span class="sz-icon">💬<small>812</small></span>
+            <span class="sz-icon">🔖<small>4.1K</small></span>
+            <span class="sz-icon">↗<small>3.2K</small></span>
+            <span class="sz-disc">💿</span>
+          </div>
+          <div class="sz-bottom-caption">
+            <div class="sz-user">@tu_cuenta</div>
+            <div class="sz-desc">No pongas letras importantes aquí abajo (la descripción de TikTok las tapa)</div>
+            <div class="sz-sound">♫ Sonido original — Code Lyrics Studio</div>
+          </div>
+        </div>
+
         <!-- Intro Hook Card Overlay (2s Title Card) -->
         <div id="introHookOverlay" class="intro-hook-overlay hidden" aria-hidden="true">
           <div class="intro-hook-card">
@@ -289,19 +323,22 @@
     <!-- Right: Clean 3-Step Tabbed Controls Panel -->
     <section class="controls-panel lg:col-span-7 flex flex-col gap-4">
 
-      <!-- 4-Step Navigation Tabs -->
-      <div class="bg-[#12131b] border border-white/10 rounded-2xl p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-        <button id="stepTabLyrics" type="button" class="py-2.5 px-2.5 rounded-xl text-xs font-semibold transition bg-rose-600 text-white shadow-sm">
+      <!-- 5-Step Navigation Tabs -->
+      <div class="bg-[#12131b] border border-white/10 rounded-2xl p-1.5 grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+        <button id="stepTabLyrics" type="button" class="py-2.5 px-2 rounded-xl text-[11.5px] font-semibold transition bg-rose-600 text-white shadow-sm">
           1. Letra y Código
         </button>
-        <button id="stepTabStyle" type="button" class="py-2.5 px-2.5 rounded-xl text-xs font-medium transition text-zinc-400 hover:text-white hover:bg-white/5">
+        <button id="stepTabStyle" type="button" class="py-2.5 px-2 rounded-xl text-[11.5px] font-medium transition text-zinc-400 hover:text-white hover:bg-white/5">
           2. Estilo y Fondos
         </button>
-        <button id="stepTabCamera" type="button" class="py-2.5 px-2.5 rounded-xl text-xs font-medium transition text-zinc-400 hover:text-white hover:bg-white/5">
+        <button id="stepTabCamera" type="button" class="py-2.5 px-2 rounded-xl text-[11.5px] font-medium transition text-zinc-400 hover:text-white hover:bg-white/5">
           3. Cámara 3D
         </button>
-        <button id="stepTabFestive" type="button" class="py-2.5 px-2.5 rounded-xl text-xs font-medium transition text-amber-200/90 hover:text-white hover:bg-emerald-600/20 border border-emerald-500/25">
-          4. 🎄 Navidad / Año Nuevo
+        <button id="stepTabFestive" type="button" class="py-2.5 px-2 rounded-xl text-[11.5px] font-medium transition text-amber-200/90 hover:text-white hover:bg-emerald-600/20 border border-emerald-500/25">
+          4. 🎄 Navidad
+        </button>
+        <button id="stepTabViral" type="button" class="py-2.5 px-2 rounded-xl text-[11.5px] font-medium transition text-fuchsia-200/95 hover:text-white hover:bg-fuchsia-600/20 border border-fuchsia-500/30">
+          5. 🚀 Viral TikTok
         </button>
       </div>
 
@@ -1183,6 +1220,131 @@ Si nos vemos pa la otra te invito a salir</textarea>
         </div>
       </div>
 
+      <!-- STEP 5 PANEL: TIKTOK VIRALITY, RETENTION HOOKS, SAFE ZONE & COPY GENERATOR -->
+      <div id="panelStepViral" class="hidden flex-col gap-4">
+        <!-- Viral Readiness Score & 1-Click Retention Optimizers -->
+        <div class="bg-gradient-to-br from-fuchsia-950/45 via-[#12131b] to-indigo-950/45 border border-fuchsia-500/35 rounded-2xl p-4 flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xs font-bold uppercase tracking-wider text-fuchsia-200">🚀 Centro de Alcance y Viralidad TikTok</h2>
+              <p id="viralScoreLabel" class="text-[11px] text-zinc-300 mt-0.5">Analizando potencial viral de tu video...</p>
+            </div>
+            <span id="viralScoreVal" class="font-code text-sm font-bold px-3 py-1 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/45 text-fuchsia-100">0/100</span>
+          </div>
+
+          <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+            <div id="viralScoreBar" class="h-full bg-gradient-to-r from-rose-500 via-fuchsia-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
+
+          <div id="viralChecklist" class="flex flex-wrap gap-1.5"></div>
+
+          <!-- 1-Click Sweet Spot Clip & Safe Zone Tools -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-white/10">
+            <button id="viralClip15Btn" type="button" class="py-2 px-3 rounded-xl bg-rose-600/25 hover:bg-rose-600/40 border border-rose-400/45 text-rose-100 text-xs font-semibold text-left transition">
+              🔥 Gancho Viral 15s (Coro)
+              <span class="block text-[10px] font-normal text-rose-200/80">Máxima tasa de finalización y repeticiones</span>
+            </button>
+            <button id="viralClip22Btn" type="button" class="py-2 px-3 rounded-xl bg-fuchsia-600/25 hover:bg-fuchsia-600/40 border border-fuchsia-400/45 text-fuchsia-100 text-xs font-semibold text-left transition">
+              ⚡ Reel Perfecto 22s (Coro)
+              <span class="block text-[10px] font-normal text-fuchsia-200/80">Punto ideal algoritmo TikTok/Reels + intro rápida</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+            <label for="safeZoneToggle" class="flex items-center justify-between gap-2 bg-[#0a0b10] border border-white/10 rounded-xl px-3 py-2 text-xs text-cyan-200 cursor-pointer">
+              <span>🛡️ Guía Safe Zone TikTok (solo vista previa)</span>
+              <input id="safeZoneToggle" type="checkbox" class="w-4 h-4 accent-cyan-400 cursor-pointer" />
+            </label>
+            <label for="viralRetentionBarToggle" class="flex items-center justify-between gap-2 bg-[#0a0b10] border border-white/10 rounded-xl px-3 py-2 text-xs text-emerald-200 cursor-pointer">
+              <span>📈 Barra de retención superior (en video)</span>
+              <input id="viralRetentionBarToggle" type="checkbox" class="w-4 h-4 accent-emerald-400 cursor-pointer" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Opening Hook (0-3s) & Closing CTA (Shares / Comments) -->
+        <div class="bg-[#12131b] border border-white/10 rounded-2xl p-4 flex flex-col gap-3.5">
+          <!-- Opening Hook -->
+          <div class="flex flex-col gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="viralHookToggle" class="inline-flex items-center gap-2 text-xs font-semibold text-amber-200 cursor-pointer">
+                <input id="viralHookToggle" type="checkbox" class="w-4 h-4 accent-amber-400 cursor-pointer" />
+                <span>🪝 Gancho inicial en pantalla (frena el swipe en 0–3s)</span>
+              </label>
+              <select id="viralHookDurationSelect" aria-label="Duración del gancho inicial" class="text-[11px] bg-[#0a0b10] border border-white/15 rounded-lg px-2 py-1 text-zinc-200">
+                <option value="3.5" selected>Primeros 3.5s</option>
+                <option value="5">Primeros 5s</option>
+                <option value="0">Todo el video</option>
+              </select>
+            </div>
+            <input id="viralHookTextInput" type="text" placeholder="Ej. POV: le dedicas esta canción en Python ❤️💻" class="w-full text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-3 py-2 text-zinc-100 focus:outline-none focus:border-amber-400" />
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-hook-tpl="dedicatoria" class="viral-hook-chip px-2 py-1 rounded-md bg-white/5 hover:bg-rose-600/25 border border-white/10 text-[10.5px] text-zinc-200 transition">❤️ POV Dedicatoria</button>
+              <button type="button" data-hook-tpl="desamor" class="viral-hook-chip px-2 py-1 rounded-md bg-white/5 hover:bg-rose-600/25 border border-white/10 text-[10.5px] text-zinc-200 transition">💔 Debug Desamor</button>
+              <button type="button" data-hook-tpl="curiosidad" class="viral-hook-chip px-2 py-1 rounded-md bg-white/5 hover:bg-amber-600/25 border border-white/10 text-[10.5px] text-zinc-200 transition">🔥 Espera el coro</button>
+              <button type="button" data-hook-tpl="adivina" class="viral-hook-chip px-2 py-1 rounded-md bg-white/5 hover:bg-cyan-600/25 border border-white/10 text-[10.5px] text-zinc-200 transition">👀 Adivina en 5s</button>
+              <button type="button" data-hook-tpl="peticion" class="viral-hook-chip px-2 py-1 rounded-md bg-white/5 hover:bg-indigo-600/25 border border-white/10 text-[10.5px] text-zinc-200 transition">💬 Pedido seguidor</button>
+              <button type="button" data-hook-tpl="navidad" class="viral-hook-chip px-2 py-1 rounded-md bg-white/5 hover:bg-emerald-600/25 border border-white/10 text-[10.5px] text-zinc-200 transition">🎄 Especial Navidad</button>
+            </div>
+          </div>
+
+          <!-- Closing CTA -->
+          <div class="flex flex-col gap-2 pt-3 border-t border-white/10">
+            <label for="viralCtaToggle" class="inline-flex items-center gap-2 text-xs font-semibold text-fuchsia-200 cursor-pointer">
+              <input id="viralCtaToggle" type="checkbox" class="w-4 h-4 accent-fuchsia-500 cursor-pointer" />
+              <span>💬 Llamado a la acción final (dispara Compartidos, Guardados y Comentarios)</span>
+            </label>
+            <input id="viralCtaTextInput" type="text" placeholder="Ej. 💌 Envíale este código a esa persona especial" class="w-full text-xs bg-[#0a0b10] border border-white/15 rounded-lg px-3 py-2 text-zinc-100 focus:outline-none focus:border-fuchsia-400" />
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-cta-tpl="share" class="viral-cta-chip px-2 py-1 rounded-md bg-white/5 hover:bg-fuchsia-600/25 border border-white/10 text-[10.5px] text-zinc-200 transition">💌 Enviar (Shares)</button>
+              <button type="button" data-cta-tpl="comment" class="viral-cta-chip px-2 py-1 rounded-md bg-white/5 hover:bg-fuchsia-600/25 border border-white/10 text-[10.5px] text-zinc-200 transition">👇 Pedir canción (Comentarios)</button>
+              <button type="button" data-cta-tpl="save" class="viral-cta-chip px-2 py-1 rounded-md bg-white/5 hover:bg-fuchsia-600/25 border border-white/10 text-[10.5px] text-zinc-200 transition">🔖 Guardar (Saves)</button>
+              <button type="button" data-cta-tpl="crush" class="viral-cta-chip px-2 py-1 rounded-md bg-white/5 hover:bg-fuchsia-600/25 border border-white/10 text-[10.5px] text-zinc-200 transition">✨ Inicial de tu crush</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SEO Copy, Hashtags & First Pinned Comment Generator -->
+        <div class="bg-[#12131b] border border-white/10 rounded-2xl p-4 flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-zinc-300">✍️ Copy SEO, Hashtags y 1er Comentario Fijado</span>
+            <div class="flex items-center gap-1.5">
+              <select id="viralVibeSelect" aria-label="Estilo viral del copy" class="text-[11px] bg-[#0a0b10] border border-white/15 rounded-lg px-2 py-1 text-zinc-200">
+                <option value="dedicatoria" selected>❤️ Dedicatoria / Amor</option>
+                <option value="desamor">💔 Desamor / Indirecta</option>
+                <option value="curiosidad">🔥 Curiosidad Tech</option>
+                <option value="adivina">👀 Reto Adivina</option>
+                <option value="peticion">💬 Petición Seguidores</option>
+                <option value="navidad">🎄 Especial Navidad</option>
+              </select>
+              <button id="viralRegenCopyBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-zinc-200 transition">
+                🔄 Variar
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <label for="viralCaptionOutput" class="text-[11px] text-zinc-400">Descripción + Hashtags listos para publicar</label>
+              <button id="viralCopyCaptionBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-400/40 text-emerald-200 text-[11px] font-semibold transition">
+                📋 Copiar Copy
+              </button>
+            </div>
+            <textarea id="viralCaptionOutput" rows="3" class="w-full text-xs bg-[#0a0b10] border border-white/15 rounded-xl p-2.5 text-zinc-100 leading-relaxed focus:outline-none focus:border-fuchsia-400"></textarea>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <label for="viralPinnedCommentOutput" class="text-[11px] text-zinc-400">1er Comentario para fijar apenas publiques (dispara respuestas)</label>
+              <button id="viralCopyCommentBtn" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-400/40 text-indigo-200 text-[11px] font-semibold transition">
+                📋 Copiar Comentario
+              </button>
+            </div>
+            <input id="viralPinnedCommentOutput" type="text" class="w-full text-xs bg-[#0a0b10] border border-white/15 rounded-xl px-3 py-2 text-zinc-100 focus:outline-none focus:border-indigo-400" />
+          </div>
+        </div>
+      </div>
+
       <!-- Persistent Compact Next-Step Helper Bar -->
       <div class="bg-[#12131b]/70 border border-white/10 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
         <span>💾 Guardado automático activo • Listo para exportar en 9:16.</span>
@@ -1208,6 +1370,7 @@ Si nos vemos pa la otra te invito a salir</textarea>
   <script src="js/camera.js"></script>
   <script src="js/projects.js"></script>
   <script src="js/waveform.js"></script>
+  <script src="js/viral.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

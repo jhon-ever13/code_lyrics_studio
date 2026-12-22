@@ -805,6 +805,10 @@
     d.editorWindow.style.setProperty('--glare-x', glareX.toFixed(1) + '%');
     d.editorWindow.style.setProperty('--glare-y', glareY.toFixed(1) + '%');
 
+    if (CLS.viral && typeof CLS.viral.updateLiveOverlays === 'function') {
+      CLS.viral.updateLiveOverlays();
+    }
+
     if (state.isExportingVideo) {
       CLS.renderExportCanvasFrame(t);
     }
